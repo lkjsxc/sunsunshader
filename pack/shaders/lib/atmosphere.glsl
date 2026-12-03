@@ -167,12 +167,13 @@ vec3 ss_starfield(vec3 ray) {
     return (stars + haze) * visibility;
 }
 
+const float SS_SUN_RADIUS = 0.007;
+
 vec3 ss_sun_disc(vec3 ray) {
     vec3 sunDirection = ss_sun_direction();
     float angular = length(cross(ray, sunDirection));
-    const float radius = 0.007;
     float pixel = max(length(fwidth(ray)) * 0.5, 0.00015);
-    float disc = 1.0 - smoothstep(radius - pixel, radius + pixel, angular);
+    float disc = 1.0 - smoothstep(SS_SUN_RADIUS - pixel, SS_SUN_RADIUS + pixel, angular);
     float facing = smoothstep(0.0, 0.1, dot(ray, sunDirection));
     float horizon = smoothstep(-0.015, 0.005, ray.y);
     return ss_sun_color() * disc * facing * horizon * 11.0

@@ -2,9 +2,12 @@
 #include "/lib/surface.glsl"
 #include "/lib/tonemap.glsl"
 #include "/lib/uniforms.glsl"
+#include "/lib/flare.glsl"
 uniform sampler2D colortex0;
 in vec2 uv;
 flat in float exposureGain;
+flat in vec3 flareSun;
+flat in float flareWarmth;
 out vec4 color;
 
 // Gentle bloom on HDR radiance: bright sky, sun, clouds and torches spill a
@@ -33,5 +36,8 @@ void main() {
         }
     }
     scene += halo / total * 0.42;
+#if SS_FLARE > 0
+    scene += ss_lens_flare(uv, flareSun, viewWidth / viewHeight, flareWarmth);
+#endif
     color = vec4(ss_linear_to_srgb(ss_display(scene, exposureGain)), 1.0);
 }

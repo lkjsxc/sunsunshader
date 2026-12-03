@@ -4,18 +4,22 @@ uniform sampler2D colortex3;
 uniform float frameTime;
 #include "/lib/exposure.glsl"
 #include "/lib/uniforms.glsl"
+#include "/lib/flare.glsl"
+#if SS_FLARE > 0
+#include "/lib/sun_visibility.glsl"
+#endif
 
 /*
-const int colortex3Format = R32F;
+const int colortex3Format = RGBA32F;
 */
 const bool colortex3Clear = false;
 /* RENDERTARGETS: 3 */
-layout(location=0) out float exposureHistory;
+layout(location=0) out vec4 optics;
 
 void main() {
 #if SS_EXPOSURE_LOCK == 1
     // Use the calibrated display exposure for matched lighting captures.
-    exposureHistory = SS_EXPOSURE_BIAS;
+    float exposureHistory = SS_EXPOSURE_BIAS;
 #else
     // Meter once per frame, after water and fog, before bloom and flare. The
     // fixed grid and bounded log average keep small highlights from driving it.
@@ -52,6 +56,11 @@ void main() {
         // A small dead band rejects single-sample changes around equilibrium.
         adapted = start + sign(change) * max(abs(change) - 0.016, 0.0) * blend;
     }
-    exposureHistory = min(adapted, log2(maxGain)) + SS_EXPOSURE_BIAS;
+    float exposureHistory = min(adapted, log2(maxGain)) + SS_EXPOSURE_BIAS;
+#endif
+#if SS_FLARE > 0
+    optics = vec4(exposureHistory, ss_sun_flare_sample());
+#else
+    optics = vec4(exposureHistory, vec3(0.0));
 #endif
 }
