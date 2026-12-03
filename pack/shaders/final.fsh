@@ -4,6 +4,7 @@
 #include "/lib/uniforms.glsl"
 uniform sampler2D colortex0;
 in vec2 uv;
+flat in float exposureGain;
 out vec4 color;
 
 // Gentle bloom on HDR radiance: bright sky, sun, clouds and torches spill a
@@ -32,5 +33,5 @@ void main() {
         }
     }
     scene += halo / total * 0.42;
-    color = vec4(ss_linear_to_srgb(ss_display(scene)), 1.0);
+    color = vec4(ss_linear_to_srgb(ss_display(scene, exposureGain)), 1.0);
 }

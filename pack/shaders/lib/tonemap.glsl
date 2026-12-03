@@ -1,6 +1,7 @@
 #ifndef SUNSUN_TONEMAP_GLSL
 #define SUNSUN_TONEMAP_GLSL
 #include "/lib/uniforms.glsl"
+#include "/lib/exposure.glsl"
 // The single display transform, applied once in final (from 4aced69
 // tonemap.wgsl): luminance-preserving toe and exponential photographic
 // shoulder. Colour is retained in shade; only bright highlights desaturate.
@@ -9,14 +10,13 @@
 // reference and shaded ground at 58 against 60 (12-03).
 const float SS_EXPOSURE = 1.2;
 
-vec3 ss_display(vec3 inColor) {
+vec3 ss_display(vec3 inColor, float exposureGain) {
     // The player brightness control lifts only faint, already lit detail.
     // Multiplication keeps a zero-radiance room exactly black.
-    const vec3 luma709 = vec3(0.2126, 0.7152, 0.0722);
-    float inputLuma = dot(max(inColor, vec3(0.0)), luma709);
+    float inputLuma = dot(max(inColor, vec3(0.0)), SS_LUMA709);
     float playerGain = 1.0 + 0.25 * screenBrightness * (1.0 - smoothstep(0.002, 0.06, inputLuma));
-    vec3 scene = max(inColor * SS_EXPOSURE * playerGain, vec3(0.0));
-    float luma = dot(scene, luma709);
+    vec3 scene = max(inColor * (SS_EXPOSURE * exposureGain) * playerGain, vec3(0.0));
+    float luma = dot(scene, SS_LUMA709);
     float toe = luma * (luma + 0.045) / (luma + 0.060);
     float mapped = 1.0 - exp(-toe * 1.55);
     vec3 color = scene * (mapped / max(luma, 0.00001));

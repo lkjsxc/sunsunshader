@@ -47,7 +47,7 @@ def main():
             expanded.write_text(expand(source))
             programs.setdefault(rel.with_suffix(""), []).append(str(expanded))
         required = {"gbuffers_terrain", "gbuffers_water", "gbuffers_textured", "gbuffers_basic",
-                    "dh_terrain", "dh_water", "deferred", "composite", "final"}
+                    "dh_terrain", "dh_water", "deferred", "composite", "composite1", "final"}
         for name in required:
             if not all((SHADERS / (name + ext)).is_file() for ext in (".vsh", ".fsh")):
                 raise ValueError(f"Missing required vertex/fragment program: {name}")
