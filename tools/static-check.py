@@ -60,12 +60,16 @@ def main():
     archive = ROOT / "dist/sunsunshader.zip"
     archive.parent.mkdir(exist_ok=True)
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as out:
-        for path in sorted(PACK.rglob("*")):
+        for path in sorted([*PACK.rglob("*"), ROOT / "NOTICE"]):
             if path.is_file():
-                info = zipfile.ZipInfo(path.relative_to(PACK).as_posix())
+                name = path.relative_to(PACK).as_posix() if path.is_relative_to(PACK) else path.name
+                info = zipfile.ZipInfo(name)
                 info.compress_type = zipfile.ZIP_DEFLATED
                 info.external_attr = 0o644 << 16
                 out.writestr(info, path.read_bytes())
+    with zipfile.ZipFile(archive) as built:
+        if built.read("NOTICE") != (ROOT / "NOTICE").read_bytes():
+            raise ValueError("Shaderpack NOTICE does not match the source")
     print(f"Built {archive}")
 
 
