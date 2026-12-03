@@ -31,8 +31,9 @@ float ss_daylight_lamp_share(float sky) {
 }
 
 // Irradiance multiplier for albedo. light = (block, sky) levels in 0..1.
-// There is no directional shadow map yet: the voxel sky level gates direct
-// light (pow 2.2), as the source did with shadows disabled.
+// There is no directional shadow map yet. The sky level is the visibility
+// proxy, with the source's shadowed gate: pow 2.2 starved foliage and
+// half-open ground (lead review of slice 2, 12-03).
 vec3 ss_surface_light(vec3 normal, vec2 light, float emission) {
     vec3 sunDirection = ss_sun_direction();
     float day = ss_daylight();
@@ -46,12 +47,15 @@ vec3 ss_surface_light(vec3 normal, vec2 light, float emission) {
     float directWeather = 1.0 - rain * 0.88;
     float ndl = max(dot(normal, sunDirection), 0.0);
     float ndm = max(dot(normal, -sunDirection), 0.0);
-    float directOpen = pow(skyLevel, 2.2);
+    float directOpen = smoothstep(0.015, 0.38, skyLevel);
     vec3 skyFill = mix(vec3(0.235, 0.31, 0.45), vec3(0.31, 0.34, 0.39), rain) * (0.78 * day);
     vec3 bounce = vec3(0.070, 0.058, 0.040) * day * (1.0 - rain * 0.45) * (0.75 - 0.40 * up);
     vec3 sunlight = ss_sun_color() * (1.72 * ndl * day * directWeather);
-    vec3 moonlight = vec3(0.040, 0.065, 0.10) * ndm * night;
-    vec3 illumination = open * (skyFill * skyDirection + bounce)
+    vec3 moonlight = vec3(0.060, 0.095, 0.15) * ndm * night;
+    // Moonlit night sky ambient keeps open terrain readable and blue; it
+    // scales with the sky level, so sealed spaces stay exactly black.
+    vec3 nightFill = vec3(0.030, 0.045, 0.080) * night;
+    vec3 illumination = open * (skyFill * skyDirection + bounce + nightFill * skyDirection)
         + directOpen * (sunlight + moonlight);
     float blockLevel = clamp(light.x, 0.0, 1.0);
     float lampShare = 1.0;

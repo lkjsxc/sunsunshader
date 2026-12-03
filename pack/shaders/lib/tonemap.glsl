@@ -4,7 +4,9 @@
 // The single display transform, applied once in final (from 4aced69
 // tonemap.wgsl): luminance-preserving toe and exponential photographic
 // shoulder. Colour is retained in shade; only bright highlights desaturate.
-const float SS_EXPOSURE = 1.0;
+// Lifted from the source's 1.0 for the GLSL route's darker midtones until
+// shadows return sunlit ground (lead review of slice 2, 12-03).
+const float SS_EXPOSURE = 1.2;
 
 vec3 ss_display(vec3 inColor) {
     // The player brightness control lifts only faint, already lit detail.
