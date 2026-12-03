@@ -2,7 +2,7 @@
 #include "/lib/surface.glsl"
 #include "/lib/lod/depth.glsl"
 #include "/lib/lighting.glsl"
-#include "/lib/atmosphere.glsl"
+#include "/lib/sky.glsl"
 #include "/lib/shadow.glsl"
 #include "/lib/contact.glsl"
 /*
@@ -22,10 +22,8 @@ void main() {
     vec4 material = texture(colortex2, uv);
     float surfaceClass = floor(material.x + 0.5);
     if (depth.source == SS_DEPTH_SKY) {
-        // Translucents drawn after deferred blend over this sky.
-        vec3 sky = ss_sky(depth.world);
-        if (surfaceClass == SS_CLASS_SKY_RADIANCE) sky = mix(sky, base.rgb, clamp(material.a, 0.0, 1.0));
-        outColor = vec4(sky, 1.0);
+        // Translucents drawn after deferred blend over this sky (clouds included).
+        outColor = vec4(ss_sky(depth.world), 1.0);
         return;
     }
     if (surfaceClass != SS_CLASS_SURFACE && surfaceClass != SS_CLASS_LOD) {

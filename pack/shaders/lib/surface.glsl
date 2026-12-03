@@ -6,14 +6,11 @@
 //   colortex1  xy octahedral world normal, z block light, w sky light (0..1).
 //   colortex2  x surface class, y emission (0..1).
 // The deferred pass lights only SS_CLASS_SURFACE and SS_CLASS_LOD; every other
-// class already holds radiance and passes through unchanged. On sky pixels the
-// deferred sky replaces colortex0 unless the class is SS_CLASS_SKY_RADIANCE.
+// class already holds radiance and passes through unchanged. Sky pixels are
+// replaced by the deferred sky.
 const float SS_CLASS_RADIANCE = 0.0;
 const float SS_CLASS_SURFACE = 1.0;
 const float SS_CLASS_LOD = 2.0;
-// Radiance drawn over the sky without depth (DH clouds draw before deferred):
-// the deferred sky keeps these pixels.
-const float SS_CLASS_SKY_RADIANCE = 3.0;
 // Water surface: the composite pass shades it from the opaque scene beneath.
 // colortex0 carries zero coverage there; colortex1 the up normal and light.
 const float SS_CLASS_WATER = 4.0;

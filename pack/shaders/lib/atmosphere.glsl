@@ -210,13 +210,6 @@ vec3 ss_rainbow(vec3 ray) {
     return bands * vec3(0.040, 0.033, 0.026) * moisture * lowSun * above;
 }
 
-vec3 ss_sky(vec3 direction) {
-    vec3 ray = normalize(direction);
-    vec3 colour = ss_atmosphere(ray) + ss_starfield(ray) + ss_sun_disc(ray)
-        + ss_moon_disc(ray) + ss_rainbow(ray);
-    return ss_world_bound(colour);
-}
-
 // ---- Fog and aerial perspective (from 4aced69 fog.wgsl) ----
 // Beer-Lambert attenuation with an analytic exponential height layer, applied
 // once per pixel to whichever surface (vanilla or DH) owns it.

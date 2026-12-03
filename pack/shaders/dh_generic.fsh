@@ -1,11 +1,7 @@
 #version 330 compatibility
-#include "/lib/surface.glsl"
-in vec4 vertexColor;
-/* RENDERTARGETS: 0,2 */
-layout(location=0) out vec4 outColor;
-layout(location=1) out vec4 outMaterial;
+// DH generic objects on Iris are its flat clouds (and beacon beams). The pack
+// draws its own volumetric clouds in the sky, so DH's are discarded; the
+// beacon beams go with them (measured: Iris has no way to tell them apart).
 void main() {
-    // The colour already carries the time of day: keep it as radiance.
-    outColor = vec4(ss_srgb_to_linear(vertexColor.rgb), vertexColor.a);
-    outMaterial = vec4(SS_CLASS_SKY_RADIANCE, 0.0, 0.0, vertexColor.a);
+    discard;
 }

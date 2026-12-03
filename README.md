@@ -83,8 +83,9 @@ and the `gbuffers_textured` / `gbuffers_basic` fallbacks for entities, hand,
 particles and weather) is lit forward with the same functions and marked as
 finished radiance. `deferred` replaces the vanilla sky, sun and moon with the
 shared sky of `lib/atmosphere.glsl` (analytic Rayleigh/aerosol atmosphere,
-stars, sun disc, a phased moon and rainbow); vanilla and DH clouds
-(`gbuffers_clouds`, `dh_generic`) stay as radiance over it. `composite` is the
+stars, sun disc, a phased moon and rainbow) and the volumetric cumulus and
+cirrus of `lib/clouds.glsl`, which the water reflects too; vanilla clouds are
+off and `dh_generic` (DH's flat clouds and beacon beams) draws nothing. `composite` is the
 only fog pass: after translucents it applies the height fog and aerial
 perspective once to the nearest vanilla or DH surface, toward the same
 atmosphere colour, and dissolves terrain where DH terrain ends rather than at

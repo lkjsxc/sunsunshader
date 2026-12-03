@@ -14,9 +14,8 @@ void main() {
     vec3 color = texture(colortex0, uv).rgb;
     SsDepth opaque = ss_scene_depth(uv, true);
     float surfaceClass = floor(texture(colortex2, uv).x + 0.5);
-    bool skyRadiance = surfaceClass == SS_CLASS_SKY_RADIANCE;
-    if (opaque.source == SS_DEPTH_SKY && surfaceClass != SS_CLASS_WATER || skyRadiance) {
-        // Sky and clouds already are the far air: camera media only.
+    if (opaque.source == SS_DEPTH_SKY && surfaceClass != SS_CLASS_WATER) {
+        // The sky and its clouds already are the far air: camera media only.
         float skyDistance = ss_terrain_limit();
         outColor = vec4(ss_camera_fog(color, color, skyDistance), 1.0);
         return;

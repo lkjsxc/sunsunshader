@@ -3,7 +3,7 @@
 #include "/lib/uniforms.glsl"
 #include "/lib/surface.glsl"
 #include "/lib/lod/depth.glsl"
-#include "/lib/atmosphere.glsl"
+#include "/lib/sky.glsl"
 // Water shaded at its surface in the composite pass (from 4aced69 water.wgsl):
 // moving wave normals filtered by pixel footprint, Fresnel, sky and
 // screen-space reflection, per-channel absorption over the opaque path
@@ -213,7 +213,10 @@ vec3 ss_water(vec2 uv, SsDepth front, SsDepth opaque, vec2 light) {
 
     vec3 direction = reflect(-view, reflectionNormal);
     float openSky = smoothstep(0.025, 0.60, light.y);
-    vec3 reflected = ss_sky(direction) * openSky;
+    // Unresolved swell scatters the reflected ray: widen the cloud cone with it.
+    float pixelAngle = 2.0 / max(viewHeight * abs(gbufferProjection[1][1]), 1.0);
+    float cone = pixelAngle * (2.0 + 6.0 * smoothstep(0.2, 1.4, footprint));
+    vec3 reflected = ss_sky_clouds(direction, true, cone) * openSky;
     // Beyond the pixel footprint's resolving power the swell is unresolved:
     // a traced bank would crawl, so the filtered sky carries the reflection.
     float resolved = 1.0 - smoothstep(0.35, 1.4, footprint);
