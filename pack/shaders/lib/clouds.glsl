@@ -4,15 +4,16 @@
 // Layered volumetric cumulus and a high cirrus sheet (from 4aced69
 // clouds.wgsl). Analytic ellipsoid supports keep silhouettes continuous;
 // world-space erosion breaks their edges. Transport is Beer-Lambert extinction
-// along the ray with one light-direction chord for self-shadow. Clouds are
-// part of the sky function, so the deferred sky and the water reflection draw
-// identical clouds on both routes; neither vanilla nor DH cloud geometry is used.
+// along the ray with solar columns at two optical depths. Water uses the
+// same volumes with a shorter, cone-filtered traversal. Deferred sky and
+// water reflections share the implementation on both graphics routes.
 // Not ported: cloud shadows on the ground and the rain stratus deck (heavy rain
 // instead thickens and darkens the cumulus).
 
-const float SS_CUMULUS_CELL = 400.0;
-const float SS_CUMULUS_BOTTOM = 184.0;
-const float SS_CUMULUS_TOP = 440.0;
+const float SS_CUMULUS_CELL = 680.0;
+const float SS_CUMULUS_BOTTOM = 164.0;
+const float SS_CUMULUS_BASE = 187.0;
+const float SS_CUMULUS_TOP = 760.0;
 
 struct SsCumulusLobe {
     vec3 centre;
@@ -34,45 +35,43 @@ vec4 ss_cumulus_seed(ivec2 cell) {
         ss_hash3(ivec3(cell, 239)), ss_hash3(ivec3(cell, 311)));
 }
 
-float ss_cumulus_base(vec4 seed) {
-    return 188.0 + seed.z * 54.0;
+int ss_cumulus_count(vec4 seed, float growth) {
+    return 3 + int(seed.x > 0.18) + int(seed.x > 0.57) + int(growth > 0.76);
 }
 
-int ss_cumulus_count(vec4 seed) {
-    return 3 + int(seed.x > 0.18) + int(seed.x > 0.57);
-}
-
-SsCumulusLobe ss_cumulus_lobe(ivec2 cell, vec4 seed, int index) {
+SsCumulusLobe ss_cumulus_lobe(ivec2 cell, vec4 seed, int index, float growth) {
     vec3 random = vec3(ss_hash3(ivec3(cell, 397 + index * 71)),
         ss_hash3(ivec3(cell, 433 + index * 113)),
         ss_hash3(ivec3(cell, 487 + index * 181)));
     vec3 centre = vec3((vec2(cell) + 0.5) * SS_CUMULUS_CELL, 0.0).xzy;
-    vec2 jitter = (seed.xy - 0.5) * 66.0;
-    float scale = 0.44 + seed.w * 0.72;
-    float development = ss_hash3(ivec3(cell, 617));
-    float verticalScale = mix(0.42, 1.48, smoothstep(0.10, 0.92, development));
+    vec2 jitter = (seed.xy - 0.5) * 114.0;
+    float scale = 0.65 + seed.w * 0.58;
+    float verticalScale = mix(0.45, 1.25, growth);
     vec2 axis = normalize(seed.xy - 0.5 + vec2(0.001, 0.0));
     vec2 offset = vec2(0.0);
-    vec3 radius = vec3(100.0, 46.0, 81.0);
-    float lift = 0.48;
-    if (index == 1) { offset = vec2(-60.0, -12.0); radius = vec3(66.0, 55.0, 60.0); lift = 0.61; }
-    if (index == 2) { offset = vec2(47.0, 23.0); radius = vec3(75.0, 67.0, 59.0); lift = 0.78; }
-    if (index == 3) { offset = vec2(12.0, -48.0); radius = vec3(56.0, 42.0, 66.0); lift = 0.44; }
-    if (index == 4) { offset = vec2(-12.0, 18.0); radius = vec3(58.0, 84.0, 54.0); lift = 1.08; }
-    offset += (random.xz - 0.5) * 28.0;
+    // A flat common skirt, then rising lobes which overlap it and each other.
+    vec3 radius = vec3(201.0, 82.0, 172.0);
+    float lift = 0.32;
+    if (index == 1) { offset = vec2(-115.0, -26.0); radius = vec3(143.0, 120.0, 134.0); lift = 0.69; }
+    if (index == 2) { offset = vec2(22.0, 14.0); radius = vec3(153.0, 163.0, 149.0); lift = 0.87; }
+    if (index == 3) { offset = vec2(121.0, -65.0); radius = vec3(120.0, 105.0, 132.0); lift = 0.63; }
+    if (index == 4) { offset = vec2(67.0, 49.0); radius = vec3(97.0, 138.0, 90.0); lift = 1.64; }
+    if (index == 5) { offset = vec2(-44.0, 54.0); radius = vec3(76.0, 119.0, 94.0); lift = 1.52; }
+    offset += (random.xz - 0.5) * 42.0;
     vec2 turned = vec2(offset.x * axis.x - offset.y * axis.y,
         offset.x * axis.y + offset.y * axis.x) * scale + jitter;
     radius *= scale * (0.78 + random * 0.42);
-    float widthScale = mix(0.76, 1.0, smoothstep(0.08, 0.65, development));
+    float widthScale = mix(1.0, 0.93, growth);
     radius *= vec3(widthScale, 1.0, widthScale);
     radius.y *= (0.72 + seed.y * 0.58) * verticalScale;
     // Every support stays inside its traversal cell, jitter included.
-    radius.x = min(radius.x, 197.0 - abs(turned.x));
-    radius.z = min(radius.z, 197.0 - abs(turned.y));
-    float base = ss_cumulus_base(seed) + (random.y - 0.5) * 16.0;
+    float cellLimit = SS_CUMULUS_CELL * 0.5 - 3.0;
+    radius.x = min(radius.x, cellLimit - abs(turned.x));
+    radius.z = min(radius.z, cellLimit - abs(turned.y));
+    float base = SS_CUMULUS_BASE;
     radius.y = min(radius.y, (SS_CUMULUS_TOP - 4.0 - base) / (1.0 + lift));
     return SsCumulusLobe(centre + vec3(turned.x, base + lift * radius.y, turned.y),
-        radius, base, 11.0 + random.x * 9.0);
+        radius, base, 5.0 + random.x * 6.0);
 }
 
 // Reflection rays carry a cone: widen the lobe to the cone's footprint while
@@ -82,7 +81,7 @@ SsCumulusLobe ss_cumulus_cone_lobe(SsCumulusLobe lobe, ivec2 cell, vec3 origin, 
     float diameter = distance * angularDiameter;
     vec3 added = (7.0 / 16.0) * diameter * diameter * max(vec3(1.0) - ray * ray, vec3(0.0));
     vec2 cellCentre = (vec2(cell) + 0.5) * SS_CUMULUS_CELL;
-    vec2 horizontalLimit = vec2(197.0) - abs(lobe.centre.xz - cellCentre);
+    vec2 horizontalLimit = vec2(SS_CUMULUS_CELL * 0.5 - 3.0) - abs(lobe.centre.xz - cellCentre);
     vec3 limit = vec3(horizontalLimit.x, SS_CUMULUS_TOP - 4.0 - lobe.centre.y, horizontalLimit.y);
     vec3 radius = min(sqrt(lobe.radius * lobe.radius + added), max(limit, lobe.radius));
     float baseMidpoint = lobe.base + lobe.feather * 0.5;
@@ -151,20 +150,26 @@ vec3 ss_cumulus_chord(SsCumulusLobe lobe, vec3 origin, vec3 ray, float start, fl
 
 // Erosion is evaluated in the advected world; frequencies smaller than the
 // pixel footprint fade out, so edges do not crawl when the view pans.
+vec3 ss_cumulus_billow_coordinate(vec3 point) {
+    return point * 0.022 + vec3(17.1, 3.7, 41.3);
+}
+
 float ss_cumulus_density(SsCumulusLobe lobe, vec3 point, float footprint) {
     vec3 local = (point - lobe.centre) / lobe.radius;
     float support = 1.0 - dot(local, local);
     if (support <= 0.0) return 0.0;
-    float broadWeight = 1.0 - smoothstep(8.0, 30.0, footprint);
+    float broadWeight = 1.0 - smoothstep(10.0, 36.0, footprint);
     float broad = 0.5;
-    if (broadWeight > 0.001) broad = mix(0.5, ss_noise3(point * 0.045 + vec3(17.1, 3.7, 41.3)), broadWeight);
+    if (broadWeight > 0.001) broad = mix(0.5, ss_noise3(ss_cumulus_billow_coordinate(point)), broadWeight);
     float fineWeight = 1.0 - smoothstep(4.0, 13.0, footprint);
     float fine = 0.5;
-    if (fineWeight > 0.001) fine = mix(0.5, ss_noise3(point * 0.112 + vec3(31.7, 11.3, 7.9)), fineWeight);
-    float erosion = 0.49 - broad * 0.64 + (0.5 - fine) * 0.30;
+    if (fineWeight > 0.001) fine = mix(0.5, ss_noise3(point * 0.075 + vec3(31.7, 11.3, 7.9)), fineWeight);
+    float billow = 1.0 - abs(2.0 * broad - 1.0);
+    float higher = smoothstep(lobe.base + 55.0, lobe.base + 190.0, point.y);
+    float erosion = mix(0.31, 0.10, billow) + (0.5 - fine) * mix(0.26, 0.48, higher);
     if (footprint < 5.0) {
-        float fringe = ss_noise3(point * 0.235 + vec3(9.1, 53.7, 2.3));
-        erosion += (0.5 - fringe) * 0.10 * (1.0 - smoothstep(1.5, 5.0, footprint));
+        float fringe = ss_noise3(point * 0.200 + vec3(9.1, 53.7, 2.3));
+        erosion += (0.5 - fringe) * 0.14 * (1.0 - smoothstep(1.5, 5.0, footprint));
     }
     float feather = smoothstep(0.0, lobe.feather, point.y - lobe.base);
     return max(support - clamp(erosion, 0.015, 0.49), 0.0) * feather;
@@ -174,6 +179,12 @@ vec3 ss_cumulus_eroded_chord(SsCumulusLobe lobe, vec3 origin, vec3 ray, float st
         int sampleCap, float angularCone) {
     vec3 chord = ss_cumulus_chord(lobe, origin, ray, start, finish);
     if (chord.z <= 0.0001) return chord;
+    // Beyond the billow scale, retain the analytic mass and its silhouette
+    // with an average erosion fraction. The smooth blend covers the change
+    // in sampling as a cloud recedes.
+    float coarse = smoothstep(2050.0, 3650.0, chord.x);
+    float coarseMass = chord.z * 0.62;
+    if (coarse >= 1.0) return vec3(chord.xy, coarseMass);
     int samples = min(4, sampleCap);
     float length = chord.y - chord.x;
     float footprint = max(chord.x, 0.0) * angularCone;
@@ -184,12 +195,37 @@ vec3 ss_cumulus_eroded_chord(SsCumulusLobe lobe, vec3 origin, vec3 ray, float st
         mass += ss_cumulus_density(lobe, origin + ray * distance, footprint);
     }
     mass = min(mass * length / float(samples), chord.z);
-    return vec3(chord.xy, mass);
+    return vec3(chord.xy, mix(mass, coarseMass, coarse));
 }
 
 vec3 ss_cumulus_origin(vec3 world) {
     vec2 wind = ss_periodic_drift(vec2(0.29, 0.11));
     return world - vec3(wind.x, 0.0, wind.y);
+}
+
+// The erosion field supplies the slope toward the light as well as density.
+// A neighboring crest reduces direct light in the crease below it.
+float ss_cumulus_billow_light(vec3 point, vec3 light, float footprint) {
+    float resolved = 1.0 - smoothstep(4.0, 21.0, footprint);
+    if (resolved <= 0.0) return 1.0;
+    vec3 at = ss_cumulus_billow_coordinate(point);
+    float here = ss_noise3(at);
+    float ahead = ss_noise3(at + light * 0.37);
+    float crest = max(here - ahead, 0.0);
+    float crease = max(ahead - here, 0.0);
+    float relief = clamp(0.96 + 0.64 * crest - 1.28 * crease, 0.55, 1.2);
+    return mix(1.0, relief, resolved);
+}
+
+vec3 ss_cumulus_scatter(float height, float lit, float scattered, vec3 ambient,
+        vec3 sunColour, vec3 moonColour, float dusk) {
+    float aboveFloor = smoothstep(0.025, 0.19, height);
+    float crown = smoothstep(0.16, 0.84, height);
+    vec3 baseLight = ambient * vec3(0.36, 0.41, 0.50) + sunColour * (scattered * 0.22);
+    vec3 bodyLight = ambient * mix(0.67, 1.65, crown)
+        + sunColour * (lit * mix(0.72, 1.29, crown) + scattered);
+    return mix(baseLight, bodyLight, aboveFloor) + moonColour * (0.15 + lit * 0.85)
+        + sunColour * dusk * height * 0.08;
 }
 
 // Cumulus transport along one ray. `air` is the clear sky colour in that
@@ -199,10 +235,10 @@ vec3 ss_cumulus_transport(vec3 ray, vec3 behind, vec3 air, vec3 originWorld,
                           bool reflected, float angularCone, out float transmission) {
     transmission = 1.0;
     vec3 origin = ss_cumulus_origin(originWorld);
-    int count = 10;
-    float range = 2400.0;
+    int count = 14;
+    float range = 6100.0;
     int sampleCap = 2;
-    if (reflected) { count = 7; range = 1500.0; }
+    if (reflected) { count = 7; range = 2600.0; }
     float start = 0.0;
     float finish = range;
     if (abs(ray.y) < 0.0001) {
@@ -223,7 +259,7 @@ vec3 ss_cumulus_transport(vec3 ray, vec3 behind, vec3 air, vec3 originWorld,
         smoothstep(-0.16, 0.20, sunDir.y)) * (1.0 - rain * 0.35);
     vec3 moonColour = vec3(0.022, 0.038, 0.075) * ss_moonlight();
     vec3 light = sunlit > 0.05 ? sunDir : moonDir;
-    float forward = pow(max(dot(ray, sunDir), 0.0), 12.0);
+    float forward = pow(max(dot(ray, sunDir), 0.0), 20.0);
     float dusk = (1.0 - smoothstep(0.02, 0.30, sunDir.y)) * sunlit;
     ivec2 cell = ivec2(floor((origin + ray * (start + 0.001)).xz / SS_CUMULUS_CELL));
     ivec2 direction = ivec2(ray.x >= 0.0 ? 1 : -1, ray.z >= 0.0 ? 1 : -1);
@@ -232,64 +268,93 @@ vec3 ss_cumulus_transport(vec3 ray, vec3 behind, vec3 air, vec3 originWorld,
     vec2 slope = vec2(abs(ray.x) > 0.000001 ? ray.x : 0.000001, abs(ray.z) > 0.000001 ? ray.z : 0.000001);
     vec2 crossing = (boundary - origin.xz) / slope;
     vec3 radiance = vec3(0.0);
-    for (int c = 0; c < 10; c++) {
+    for (int c = 0; c < 14; c++) {
         if (c >= count || start >= finish || transmission < 0.012) break;
         vec4 seed = ss_cumulus_seed(cell);
-        if (seed.z >= 0.30) {
+        if (seed.z >= 0.21) {
             float mass = 0.0;
-            float weightedFront = 0.0;
+            float weightedNear = 0.0;
+            float weightedFar = 0.0;
+            SsCumulusLobe litLobes[6];
+            float lightMassScale[6];
             float weightedResolved = 0.0;
             float weightedBulkDepth = 0.0;
-            int lobes = ss_cumulus_count(seed);
-            for (int i = 0; i < 5; i++) {
+            // Most development stays in the low field. A minority of cells
+            // grows a second tier of overlapping congestus lobes.
+            float growth = smoothstep(0.63, 0.92, ss_hash3(ivec3(cell, 617)));
+            int lobes = ss_cumulus_count(seed, growth);
+            bool needsBulkLight = reflected || min(finish, min(crossing.x, crossing.y)) > 2450.0;
+            for (int i = 0; i < 6; i++) {
                 if (i >= lobes) break;
-                SsCumulusLobe original = ss_cumulus_lobe(cell, seed, i);
+                SsCumulusLobe original = ss_cumulus_lobe(cell, seed, i, growth);
                 SsCumulusLobe lobe = original;
                 if (reflected) lobe = ss_cumulus_cone_lobe(original, cell, origin, ray, angularCone);
                 vec3 chord = ss_cumulus_eroded_chord(lobe, origin, ray, start, finish, sampleCap, angularCone);
                 float normalization = ss_cumulus_cone_mass(original, lobe);
                 float filteredMass = chord.z * normalization;
                 mass += filteredMass;
-                weightedFront += mix(chord.x, chord.y, 0.31) * filteredMass;
-                if (reflected && filteredMass > 0.0001) {
-                    weightedResolved += filteredMass * smoothstep(0.30, 0.90, normalization);
+                weightedNear += mix(chord.x, chord.y, 0.23) * filteredMass;
+                weightedFar += mix(chord.x, chord.y, 0.72) * filteredMass;
+                litLobes[i] = lobe;
+                lightMassScale[i] = normalization * 0.72;
+                if (needsBulkLight && filteredMass > 0.0001) {
+                    if (reflected) weightedResolved += filteredMass * smoothstep(0.30, 0.90, normalization);
                     vec3 lightAxis = light / original.radius;
                     float meanColumn = (8.0 / 15.0) / sqrt(dot(lightAxis, lightAxis));
-                    weightedBulkDepth += filteredMass * meanColumn * (0.036 * 0.72);
+                    weightedBulkDepth += filteredMass * meanColumn * (0.023 * 0.72);
                 }
             }
             if (mass > 0.001) {
-                float distance = weightedFront / mass;
-                vec3 point = origin + ray * distance;
-                float resolved = reflected ? clamp(weightedResolved / mass, 0.0, 1.0) : 1.0;
-                float lightMass = 0.0;
+                vec2 distance = vec2(weightedNear, weightedFar) / mass;
+                float resolved = reflected ? clamp(weightedResolved / mass, 0.0, 1.0)
+                    : 1.0 - smoothstep(2450.0, 4000.0, distance.x);
+                float opticalDepth = mass * 0.032 * (1.0 + rain * 0.6);
+                float frontTransmission = exp(-opticalDepth * 0.55);
+                float totalOpacity = 1.0 - exp(-opticalDepth);
+                float backWeight = totalOpacity - (1.0 - frontTransmission);
+                vec3 point = origin + ray * distance.x;
+                vec3 rear = origin + ray * distance.y;
+                float nearColumn = 0.0;
+                float farColumn = 0.0;
+                // Once the front has extinguished the rear, a rear sun
+                // query cannot contribute appreciable radiance.
+                float rearWeight = backWeight * smoothstep(0.02, 0.08, backWeight);
+                bool shadeRear = !reflected && rearWeight > 0.0 && resolved > 0.0;
                 if (resolved > 0.001) {
-                    for (int i = 0; i < 5; i++) {
+                    for (int i = 0; i < 6; i++) {
                         if (i >= lobes) break;
-                        SsCumulusLobe original = ss_cumulus_lobe(cell, seed, i);
-                        SsCumulusLobe lobe = original;
-                        if (reflected) lobe = ss_cumulus_cone_lobe(original, cell, origin, ray, angularCone);
-                        lightMass += ss_cumulus_chord(lobe, point, light, 0.0, 1000.0).z
-                            * 0.72 * ss_cumulus_cone_mass(original, lobe);
+                        SsCumulusLobe lobe = litLobes[i];
+                        nearColumn += ss_cumulus_chord(lobe, point, light, 0.0, 1200.0).z * lightMassScale[i];
+                        if (shadeRear) {
+                            farColumn += ss_cumulus_chord(lobe, rear, light, 0.0, 1200.0).z * lightMassScale[i];
+                        }
                     }
                 }
-                float lit = exp(-lightMass * 0.036);
-                if (reflected) {
-                    float opticalDepth = max(weightedBulkDepth / mass, 0.0001);
-                    float bulkLight = (1.0 - exp(-opticalDepth)) / opticalDepth;
+                float lit = exp(-nearColumn * 0.023);
+                // A broader, dimmer scattering term gives optically thick
+                // towers reflected light from their sunlit sides.
+                float scattered = exp(-nearColumn * 0.0048) * 0.17;
+                if (needsBulkLight && resolved < 1.0) {
+                    float bulkDepth = max(weightedBulkDepth / mass, 0.0001);
+                    float bulkLight = (1.0 - exp(-bulkDepth)) / bulkDepth;
                     lit = mix(bulkLight, lit, resolved);
+                    scattered = mix(exp(-bulkDepth * 0.20) * 0.17, scattered, resolved);
                 }
-                float height = clamp((point.y - ss_cumulus_base(seed)) / 135.0, 0.0, 1.0);
-                float thinRim = exp(-mass * 0.027) * (1.0 - exp(-mass * 0.20));
-                vec3 source = ambient * (0.65 + 0.65 * height)
-                    + (sunColour * (0.055 + lit * 1.25) + moonColour * (0.18 + lit * 0.82))
-                    // A rim belongs to the lit flank, not the whole lower silhouette.
-                    + sunColour * forward * thinRim * resolved
-                        * (0.15 + 0.85 * sqrt(lit)) * (0.70 + dusk * 0.25)
-                    + sunColour * dusk * (1.0 - height) * 0.045;
-                float airMix = 1.0 - exp(-max(distance - 700.0, 0.0) / 5200.0);
-                float fade = 1.0 - smoothstep(range * 0.72, range, distance);
-                float opacity = (1.0 - exp(-mass * 0.052 * (1.0 + rain * 0.6))) * fade;
+                lit *= ss_cumulus_billow_light(point, light, distance.x * angularCone);
+                float height = clamp((point.y - SS_CUMULUS_BASE) / 320.0, 0.0, 1.0);
+                float thinRim = exp(-mass * 0.064) * (1.0 - exp(-mass * 0.30));
+                vec3 source = ss_cumulus_scatter(height, lit, scattered, ambient, sunColour, moonColour, dusk)
+                    + sunColour * (1.8 * forward * thinRim * resolved) * (0.31 + 0.69 * sqrt(lit));
+                if (shadeRear) {
+                    float rearLit = exp(-farColumn * 0.023);
+                    float rearHeight = clamp((rear.y - SS_CUMULUS_BASE) / 320.0, 0.0, 1.0);
+                    vec3 rearSource = ss_cumulus_scatter(rearHeight, rearLit, exp(-farColumn * 0.0048) * 0.17,
+                        ambient, sunColour, moonColour, dusk);
+                    source = mix(source, rearSource, resolved * rearWeight / max(totalOpacity, 0.001));
+                }
+                float airMix = 1.0 - exp(-max(distance.x - 850.0, 0.0) / 4100.0);
+                float fade = 1.0 - smoothstep(range * 0.72, range, distance.x);
+                float opacity = totalOpacity * fade;
                 radiance += mix(source, air, airMix) * opacity * transmission;
                 transmission *= 1.0 - opacity;
             }
@@ -311,7 +376,7 @@ vec3 ss_cumulus_transport(vec3 ray, vec3 behind, vec3 air, vec3 originWorld,
 vec3 ss_cirrus(vec3 ray, vec3 behind, vec3 originWorld, float angularCone, out float transmission) {
     transmission = 1.0;
     if (abs(ray.y) <= 0.018) return behind;
-    float distance = (510.0 - originWorld.y) / ray.y;
+    float distance = (840.0 - originWorld.y) / ray.y;
     if (distance <= 0.0 || distance >= 11000.0) return behind;
     float footprint = distance * angularCone / max(abs(ray.y), 0.018);
     float warpWeight = 1.0 - smoothstep(0.18, 0.65, footprint * 0.00292);
@@ -337,10 +402,10 @@ vec3 ss_cirrus(vec3 ray, vec3 behind, vec3 originWorld, float angularCone, out f
     float fibres = primary * 0.66 + fine * 0.34;
     float amount = smoothstep(0.46, 0.72, broad) * smoothstep(0.46, 0.75, fibres) * 0.20
         * (1.0 - smoothstep(4500.0, 11000.0, distance)) * (1.0 - rainStrength * 0.85);
-    transmission = 1.0 - amount;
     vec3 sunDir = ss_sun_direction();
     float twilight = smoothstep(-0.23, 0.05, sunDir.y);
     float forward = pow(max(dot(ray, sunDir), 0.0), 8.0);
+    transmission = 1.0 - amount;
     vec3 colour = ss_sun_color() * twilight * (0.60 + forward * 0.25)
         + vec3(0.015, 0.028, 0.054) * ss_moonlight();
     return mix(behind, colour, amount);
