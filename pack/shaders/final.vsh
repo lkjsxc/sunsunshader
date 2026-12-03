@@ -3,10 +3,12 @@
 uniform sampler2D colortex3;
 out vec2 uv;
 flat out float exposureGain;
+flat out vec3 flareSun;
 
 void main() {
     gl_Position = ftransform();
     uv = gl_MultiTexCoord0.xy;
-    float stored = texelFetch(colortex3, ivec2(0), 0).r;
-    exposureGain = ss_has_exposure_history(stored) ? exp2(stored - SS_EXPOSURE_BIAS) : 1.0;
+    vec4 optics = texelFetch(colortex3, ivec2(0), 0);
+    exposureGain = ss_has_exposure_history(optics.r) ? exp2(optics.r - SS_EXPOSURE_BIAS) : 1.0;
+    flareSun = optics.gba;
 }

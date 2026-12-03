@@ -195,7 +195,9 @@ vec3 ss_cumulus_origin(vec3 world) {
 // Cumulus transport along one ray. `air` is the clear sky colour in that
 // direction (distant clouds dissolve into it). `reflected` selects the short
 // cone-filtered traversal used by water.
-vec3 ss_cumulus_transport(vec3 ray, vec3 behind, vec3 air, vec3 originWorld, bool reflected, float angularCone) {
+vec3 ss_cumulus_transport(vec3 ray, vec3 behind, vec3 air, vec3 originWorld,
+                          bool reflected, float angularCone, out float transmission) {
+    transmission = 1.0;
     vec3 origin = ss_cumulus_origin(originWorld);
     int count = 10;
     float range = 2400.0;
@@ -229,7 +231,6 @@ vec3 ss_cumulus_transport(vec3 ray, vec3 behind, vec3 air, vec3 originWorld, boo
     vec2 boundary = (vec2(cell) + vec2(direction.x > 0 ? 1.0 : 0.0, direction.y > 0 ? 1.0 : 0.0)) * SS_CUMULUS_CELL;
     vec2 slope = vec2(abs(ray.x) > 0.000001 ? ray.x : 0.000001, abs(ray.z) > 0.000001 ? ray.z : 0.000001);
     vec2 crossing = (boundary - origin.xz) / slope;
-    float transmission = 1.0;
     vec3 radiance = vec3(0.0);
     for (int c = 0; c < 10; c++) {
         if (c >= count || start >= finish || transmission < 0.012) break;
@@ -307,7 +308,8 @@ vec3 ss_cumulus_transport(vec3 ray, vec3 behind, vec3 air, vec3 originWorld, boo
 }
 
 // A separate high layer of sheared, broken filaments.
-vec3 ss_cirrus(vec3 ray, vec3 behind, vec3 originWorld, float angularCone) {
+vec3 ss_cirrus(vec3 ray, vec3 behind, vec3 originWorld, float angularCone, out float transmission) {
+    transmission = 1.0;
     if (abs(ray.y) <= 0.018) return behind;
     float distance = (510.0 - originWorld.y) / ray.y;
     if (distance <= 0.0 || distance >= 11000.0) return behind;
@@ -335,6 +337,7 @@ vec3 ss_cirrus(vec3 ray, vec3 behind, vec3 originWorld, float angularCone) {
     float fibres = primary * 0.66 + fine * 0.34;
     float amount = smoothstep(0.46, 0.72, broad) * smoothstep(0.46, 0.75, fibres) * 0.20
         * (1.0 - smoothstep(4500.0, 11000.0, distance)) * (1.0 - rainStrength * 0.85);
+    transmission = 1.0 - amount;
     vec3 sunDir = ss_sun_direction();
     float twilight = smoothstep(-0.23, 0.05, sunDir.y);
     float forward = pow(max(dot(ray, sunDir), 0.0), 8.0);
@@ -346,8 +349,12 @@ vec3 ss_cirrus(vec3 ray, vec3 behind, vec3 originWorld, float angularCone) {
 // Overworld only: Nether/End skies carry no weather clouds. `air` is the clear
 // sky colour for this ray (the distant-cloud tint), `behind` everything the
 // clouds cover (sky, stars, sun, moon).
-vec3 ss_clouds(vec3 ray, vec3 behind, vec3 air, bool reflected, float angularCone) {
-    vec3 high = ss_cirrus(ray, behind, cameraPosition, angularCone);
-    return ss_cumulus_transport(ray, high, air, cameraPosition, reflected, angularCone);
+vec3 ss_clouds(vec3 ray, vec3 behind, vec3 air, bool reflected, float angularCone,
+               out float transmission) {
+    float cirrusTransmission;
+    vec3 high = ss_cirrus(ray, behind, cameraPosition, angularCone, cirrusTransmission);
+    vec3 colour = ss_cumulus_transport(ray, high, air, cameraPosition, reflected, angularCone, transmission);
+    transmission *= cirrusTransmission;
+    return colour;
 }
 #endif

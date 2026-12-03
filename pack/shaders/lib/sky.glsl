@@ -9,7 +9,8 @@ vec3 ss_sky_clouds(vec3 direction, bool reflected, float angularCone) {
     vec3 ray = normalize(direction);
     vec3 air = ss_atmosphere(ray);
     vec3 colour = air + ss_starfield(ray) + ss_sun_disc(ray) + ss_moon_disc(ray) + ss_rainbow(ray);
-    return ss_world_bound(ss_clouds(ray, colour, air, reflected, angularCone));
+    float transmission;
+    return ss_world_bound(ss_clouds(ray, colour, air, reflected, angularCone, transmission));
 }
 
 vec3 ss_sky(vec3 direction) {
