@@ -10,6 +10,8 @@ SUNSUN_SCENES=(
     "noon|time set 6000"
     "sunset|time set 12600"
     "night|time set 18000"
+    # A sealed stone room 10 m under the camera: one torch, one glowstone.
+    "cave|tp @s -73.5 40 93.5 0 10;fill -80 37 88 -66 45 105 stone hollow;setblock -70 38 99 torch;setblock -76 42 105 glowstone"
 )
 source="$runtime/dh-$route"
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/sunsun-$route.XXXXXXXX")
@@ -146,11 +148,15 @@ xdotool key F3
 # Fixed scenes: "name|command". Chat is part of the hidden HUD.
 for scene in "${SUNSUN_SCENES[@]}"; do
     name=${scene%%|*}
-    xdotool key slash
-    sleep 1
-    xdotool type --delay 20 "${scene#*|}"
-    xdotool key Return
-    sleep 6
+    IFS=';' read -ra commands <<<"${scene#*|}"
+    for command in "${commands[@]}"; do
+        xdotool key slash
+        sleep 1
+        xdotool type --delay 20 "$command"
+        xdotool key Return
+        sleep 2
+    done
+    sleep 5
     xdotool key F1
     sleep 2
     import -window root -quality 94 "$evidence/$route-$name.jpg"

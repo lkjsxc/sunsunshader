@@ -11,6 +11,9 @@ ROOT = Path(__file__).resolve().parents[1]
 PACK = ROOT / "pack"
 SHADERS = PACK / "shaders"
 INCLUDE = re.compile(r'^\s*#\s*include\s+"([^"]+)"\s*(?://.*)?$')
+# The loader declares dhMaterialId and its DH_BLOCK_* constants in DH programs;
+# stand-ins let the validator compile them (the values are not used here).
+DH_LOADER = ["-DdhMaterialId=0", "-DDH_BLOCK_ILLUMINATED=15", "-DDH_BLOCK_LAVA=7"]
 SUFFIXES = {".vsh": ".vert", ".fsh": ".frag", ".gsh": ".geom",
             ".tcs": ".tesc", ".tes": ".tese", ".csh": ".comp"}
 
@@ -52,7 +55,8 @@ def main():
             # Loaders define DISTANT_HORIZONS only when DH is active: check both.
             for defines in ([], ["-DDISTANT_HORIZONS"]):
                 print(f"Validating {name} {' '.join(defines)}", flush=True)
-                subprocess.run([validator, "-l", *defines, *stages], check=True)
+                loader = DH_LOADER if str(name).startswith("dh_") else []
+                subprocess.run([validator, "-l", *defines, *loader, *stages], check=True)
     archive = ROOT / "dist/sunsunshader.zip"
     archive.parent.mkdir(exist_ok=True)
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as out:

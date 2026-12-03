@@ -24,6 +24,5 @@ void main() {
     }
     vec4 data = texture(colortex1, uv);
     vec4 material = texture(colortex2, uv);
-    vec3 light = ss_surface_light(ss_decode_normal(data.xy), data.zw, material.y);
-    outColor = vec4(base.rgb * light, 1.0);
+    outColor = vec4(ss_shade(base.rgb, ss_decode_normal(data.xy), data.zw, material.y), 1.0);
 }

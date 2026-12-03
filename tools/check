@@ -32,7 +32,7 @@ for route in gl vk; do
 done
 # One row per captured scene: GL left, VK right.
 rows=()
-for name in "" -noon -sunset -night; do
+for name in "" -noon -sunset -night -cave; do
     convert "$evidence/gl$name.jpg" "$evidence/vk$name.jpg" +append "$evidence/row$name.png"
     rows+=("$evidence/row$name.png")
 done

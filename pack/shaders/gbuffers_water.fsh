@@ -13,6 +13,6 @@ void main() {
     // Translucent geometry draws after the deferred pass: light it forward.
     vec4 albedo = texture(gtexture, texCoord) * vertexColor;
     if (albedo.a < 0.1) discard;
-    vec3 light = ss_surface_light(normalize(worldNormal), ss_vanilla_light(lmCoord), 0.0);
-    outColor = vec4(ss_srgb_to_linear(albedo.rgb) * light, albedo.a);
+    vec3 color = ss_shade(ss_srgb_to_linear(albedo.rgb), normalize(worldNormal), ss_vanilla_light(lmCoord), 0.0);
+    outColor = vec4(color, albedo.a);
 }
