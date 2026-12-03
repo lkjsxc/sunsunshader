@@ -12,7 +12,14 @@ SUNSUN_SCENES=(
     "night|time set 18000"
     # A sealed stone room 10 m under the camera: one torch, one glowstone.
     "cave|tp @s -73.5 40 93.5 0 10;fill -80 37 88 -66 45 105 stone hollow;setblock -70 38 99 torch;setblock -76 42 105 glowstone"
+    # A plains village on a cleared coast platform (the demo save is taiga
+    # forest): grass and a sand beach at y=63, houses from vanilla templates,
+    # lamp posts and two oaks. The camera stands on a mound at the west edge facing the sea.
+    "village|time set 5000;tp @s -46 64 44 -90 8;fill -44 64 30 -6 84 58 air;fill -58 64 28 -45 84 58 air;fill -58 63 28 -45 63 58 grass_block;fill -49 63 34 -45 69 38 grass_block;fill -44 63 30 -17 63 58 grass_block;fill -16 63 30 -10 63 58 sand;place template minecraft:village/plains/houses/plains_small_house_1 -36 63 34;place template minecraft:village/plains/houses/plains_medium_house_1 -28 63 46;place template minecraft:village/plains/houses/plains_big_house_1 -40 63 48;place template minecraft:village/plains/houses/plains_library_1 -26 63 33;place template minecraft:village/plains/houses/plains_meeting_point_4 -33 63 42;place feature minecraft:oak -22 63 50;place feature minecraft:oak -22 63 40;fill -31 64 45 -31 66 45 oak_fence;setblock -31 67 45 lantern;fill -24 64 43 -24 66 43 oak_fence;setblock -24 67 43 lantern;@sleep 12;tp @s -47 70 36 -62 4;@sleep 12"
+    # The same village under the moon.
+    "village-night|time set 18000;@sleep 8"
 )
+# SUNSUN_ONLY="name ..." captures just those scenes (probe runs).
 source="$runtime/dh-$route"
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/sunsun-$route.XXXXXXXX")
 game="$scratch/game"
@@ -148,8 +155,10 @@ xdotool key F3
 # Fixed scenes: "name|command". Chat is part of the hidden HUD.
 for scene in "${SUNSUN_SCENES[@]}"; do
     name=${scene%%|*}
+    if [[ -n "${SUNSUN_ONLY:-}" && " $SUNSUN_ONLY " != *" $name "* ]]; then continue; fi
     IFS=';' read -ra commands <<<"${scene#*|}"
     for command in "${commands[@]}"; do
+        if [[ "$command" == "@sleep "* ]]; then sleep "${command#@sleep }"; continue; fi
         xdotool key slash
         sleep 1
         xdotool type --delay 20 "$command"

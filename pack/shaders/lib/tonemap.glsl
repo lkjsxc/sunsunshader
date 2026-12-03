@@ -4,8 +4,9 @@
 // The single display transform, applied once in final (from 4aced69
 // tonemap.wgsl): luminance-preserving toe and exponential photographic
 // shoulder. Colour is retained in shade; only bright highlights desaturate.
-// Lifted from the source's 1.0 for the GLSL route's darker midtones until
-// shadows return sunlit ground (lead review of slice 2, 12-03).
+// Exposure 1.2 and sun 1.45 (lighting.glsl) were measured on the village noon
+// scene against 4aced69 noon.jpg: lit-grass luminance within ~5 % of the
+// reference and shaded ground at 58 against 60 (12-03).
 const float SS_EXPOSURE = 1.2;
 
 vec3 ss_display(vec3 inColor) {

@@ -3,6 +3,8 @@
 #include "/lib/lod/depth.glsl"
 #include "/lib/lighting.glsl"
 #include "/lib/atmosphere.glsl"
+#include "/lib/shadow.glsl"
+#include "/lib/contact.glsl"
 /*
 const int colortex0Format = RGBA16F;
 const int colortex1Format = RGBA16F;
@@ -31,5 +33,10 @@ void main() {
         return;
     }
     vec4 data = texture(colortex1, uv);
-    outColor = vec4(ss_shade(base.rgb, ss_decode_normal(data.xy), data.zw, material.y), 1.0);
+    vec3 normal = ss_decode_normal(data.xy);
+    vec3 shadow = depth.distance < shadowDistance ? ss_shadow_visibility(depth.world, normal, gl_FragCoord.xy) : vec3(1.0);
+    vec3 color = ss_shade(base.rgb, normal, data.zw, material.y, shadow);
+    // Emitters keep their own light; contact shading only dims receivers.
+    if (material.y <= 0.01 && depth.distance < 160.0) color *= ss_contact_occlusion(uv, depth, normal);
+    outColor = vec4(color, 1.0);
 }

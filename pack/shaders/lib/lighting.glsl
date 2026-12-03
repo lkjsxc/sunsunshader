@@ -3,6 +3,7 @@
 #include "/lib/uniforms.glsl"
 #include "/lib/surface.glsl"
 #include "/lib/atmosphere.glsl"
+#include "/lib/shadow.glsl"
 // Sunsun surface lighting in linear light (from 4aced69 lighting.wgsl).
 // Directional visibility controls direct light; the voxel skylight controls
 // diffuse sky and ground bounce, independently. Zero incoming light stays zero.
@@ -31,10 +32,10 @@ float ss_daylight_lamp_share(float sky) {
 }
 
 // Irradiance multiplier for albedo. light = (block, sky) levels in 0..1.
-// There is no directional shadow map yet. The sky level is the visibility
-// proxy, with the source's shadowed gate: pow 2.2 starved foliage and
-// half-open ground (lead review of slice 2, 12-03).
-vec3 ss_surface_light(vec3 normal, vec2 light, float emission) {
+// shadow is the colour visibility of the shadow light from the shadow map; the
+// sky level still gates direct light, so sealed spaces stay exactly dark where
+// the map cannot see the roof (DH terrain, unloaded chunks).
+vec3 ss_surface_light(vec3 normal, vec2 light, float emission, vec3 shadow) {
     vec3 sunDirection = ss_sun_direction();
     float day = ss_daylight();
     float night = ss_moonlight();
@@ -50,13 +51,13 @@ vec3 ss_surface_light(vec3 normal, vec2 light, float emission) {
     float directOpen = smoothstep(0.015, 0.38, skyLevel);
     vec3 skyFill = mix(vec3(0.235, 0.31, 0.45), vec3(0.31, 0.34, 0.39), rain) * (0.78 * day);
     vec3 bounce = vec3(0.070, 0.058, 0.040) * day * (1.0 - rain * 0.45) * (0.75 - 0.40 * up);
-    vec3 sunlight = ss_sun_color() * (1.72 * ndl * day * directWeather);
+    vec3 sunlight = ss_sun_color() * (1.45 * ndl * day * directWeather);
     vec3 moonlight = vec3(0.060, 0.095, 0.15) * ndm * night;
     // Moonlit night sky ambient keeps open terrain readable and blue; it
     // scales with the sky level, so sealed spaces stay exactly black.
     vec3 nightFill = vec3(0.030, 0.045, 0.080) * night;
     vec3 illumination = open * (skyFill * skyDirection + bounce + nightFill * skyDirection)
-        + directOpen * (sunlight + moonlight);
+        + directOpen * shadow * (sunlight + moonlight);
     float blockLevel = clamp(light.x, 0.0, 1.0);
     float lampShare = 1.0;
     if (day > 0.0 && emission <= 0.0 && skyLevel > 3.0 / 15.0) {
@@ -73,8 +74,8 @@ vec3 ss_surface_emission(vec3 albedo, float amount) {
 
 // Full surface response: lit albedo plus emission with the source shoulder,
 // bounded to the world range.
-vec3 ss_shade(vec3 albedo, vec3 normal, vec2 light, float emission) {
-    vec3 color = albedo * ss_surface_light(normal, light, emission);
+vec3 ss_shade(vec3 albedo, vec3 normal, vec2 light, float emission, vec3 shadow) {
+    vec3 color = albedo * ss_surface_light(normal, light, emission, shadow);
     color += ss_surface_emission(albedo, emission);
     if (emission > 0.001) {
         // Continuous source shoulder avoids a flat hue-normalized lava plateau.
