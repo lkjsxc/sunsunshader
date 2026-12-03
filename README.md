@@ -1,138 +1,79 @@
 # Sunsun Shader
 
-Sunsun Shader is a native shader pack for Horizon, the Minecraft client written in Rust. It provides dark unlit Overworld spaces, directional shadows, clear blue daylight, layered clouds, reflective water and optional local light haze.
+Sunsun Shader is a shaderpack for Minecraft Java Edition 26.3. This stage is a
+neutral GLSL rendering baseline for OpenGL and native Vulkan, including Distant
+Horizons (DH) terrain and water. The artistic Sunsun effects have not yet been
+ported. The last Horizon pack, retained in Git history as commit
+[`4aced69`](https://github.com/lkjsxc/sunsunshader/tree/4aced69), is the look source;
+the Horizon engine and its shader format are no longer supported.
 
-**0.2.0-rc7** targets Horizon Nightly 2026-11-19 · 5ef7734 (shader API 0.2). Medium is the default profile. [Release notes](docs/rc7-release.md)
+## Target and installation
 
-## Install
+Install Minecraft Java **26.3**, Java **25** (tested OpenJDK 25.0.5.1), Fabric
+Loader **0.20.1**, Fabric API **0.168.0+26.3**, Sodium **0.9.2+mc26.3**, and
+Distant Horizons **3.3.4-26.3**. Then select one renderer:
 
-Download [sunsunshader-0.2.0-rc7.hshader](https://github.com/lkjsxc/sunsunshader/releases/download/v0.2.0-rc7/sunsunshader-0.2.0-rc7.hshader) (SHA-256: e9ad02f6c8f827e72fa8317a08d2cba93dda63db91763c8935d99ffe8ac475fe).
+| Minecraft graphics backend | Shader loader | DH route |
+| --- | --- | --- |
+| OpenGL | Iris **1.11.7+mc26.3** | GL 4.5, terrain and water |
+| Native Vulkan | Vitrail **0.13.0-beta+mc26.3** | Vulkan 1.4, terrain and water |
 
-Put it in the game's shaderpacks/ folder and keep only one Sunsun archive there. Folder installation also works as shaderpacks/sunsunshader/.
+Do not install Iris and Vitrail together. Use the corresponding graphics
+backend in Minecraft's video settings, and restart if changing it. Build the
+ZIP as described below, or download the checked archive from GitHub Actions.
+Place `sunsunshader.zip` (without extracting it) into the instance's
+`shaderpacks/` directory and select it in the shader loader's shader-pack menu.
 
-Select Sunsun Shader under Options → Video Settings → Shaders → Shader Packs.
-
-No experimental settings are needed. rc7 folds the post graph to nine entries and removes single-pixel edge and focus flecks.
-
-## Screenshot gallery
-
-[![Oak-fence lantern posts beside a village house at midnight](docs/media/rc5/night-lantern-thumb.jpg)](docs/media/rc5/night-lantern.jpg)
-
-The rc5 gallery uses Medium on Horizon Nightly 2026-11-19 · 5ef7734.
-The images were captured in 1920×1080 SDR with Mesa llvmpipe.
-[More scenes](docs/gallery.md) · [Capture settings](docs/gallery-capture.md)
-
-## Light, darkness and water
-
-- **Light in the air:** visible torches, lanterns, lava and other emitting terrain
-  seed a bounded source field. A finite camera-ray scattering integral uses real
-  source positions, emission levels, light tint and scene depth. Night, low sun,
-  rain, biome humidity and enclosed air increase the effect. Clear open noon
-  receives none of this added local haze.
-- **Dark unlit spaces:** the Overworld's ambient floor, decorative ore glow and
-  cave exposure boost are removed. Fog cannot add unoccluded blue sky to a sealed
-  room. The player's brightness multiplies existing faint light and preserves
-  zero; native night vision and obscuring status effects remain supported.
-- **Observed lunar air:** a broader aureole follows the visible native moon pixels
-  and is composed behind clouds. A faint new-moon texture does not produce the
-  new bright halo. Directional ground and analytic water moonlight still lack a
-  native phase value; they are separate approximations.
-- **Modest water refinement:** a narrower reflection cone where pixels resolve the
-  water gives nearby cloud masses a little more shape. A third broad wave
-  direction reduces the former two-direction rhythm without materially raising
-  its unwarped slope strength. Distant filtering, the bounded visible normal,
-  shore tracing, shallow refraction and highlight shoulders remain.
-
-Existing directional sun/moon caster maps, coloured daytime shade, contact depth,
-foliage transmission, anchored plant wind, eroded cumulus and the separate high
-cloud layer are retained. Nether and End keep their separate dimensional
-atmospheres.
-
-## Profiles
-
-The **Light in the air** option is off by default. Enable it on Medium or High
-for local light scattering. Low retains optical bloom and skips the local
-source sampling. The common graph retains its haze resources on Low.
-
-| Work | Low | Medium | High |
-| --- | ---: | ---: | ---: |
-| Shadow filter samples per map | 4 | 8 | 12 |
-| Blocker-search depth samples | 0 | 8 | 12 |
-| Contact-shading depth samples | 0 | 8 | 12 |
-| Clear-cloud traversal cap | 8 cells | 14 cells | 22 cells |
-| Density points per intersected cloud lobe | 2 | 3 | 5 |
-| Reflected-cloud traversal cap | None | 10 cells | 16 cells |
-| Screen-reflection depth steps | None | 12 + up to 4 refinement | 24 + up to 4 refinement |
-| Visible local sources per air sample | Off | Up to 2 | Up to 3 |
-| Source-path visibility depth checks, per source | Off | 2 | 4 |
-| Daylight shaft samples | Off | Off | 10 |
-
-All profiles retain a 1536×1536 shadow map with a 128-block half-distance.
-Cloud traversal counts are bounds with geometric early exits; procedural density
-work is arithmetic. One shadow comparison lookup performs native 2×2 PCF, with
-opaque and transmitting maps sampled separately.
-
-The local-light field accumulates visible observations in kept world buffers.
-Quarter-resolution textures carry separate contributions for receiver lighting
-and emitter halos. The folded graph declares nine post entries, including five
-draw passes. With **Light in the air** off, Haze clear and Resolve have
-empty specialized bodies. The manifest sets a 4 ms target at 1920×1080.
-On a Radeon 780M, the folded build measured 13.3–16.1 ms of GPU span on
-Medium and 8.9–11.6 ms on Low. See the [release notes](docs/rc7-release.md).
-
-Other controls cover exposure, air density, clouds, shadows, terrain reflections,
-wave strength, contact shading, plant wind, weather detail and bloom. Depth of
-field, camera motion blur and vignette are off by default.
-
-## Renderer limits
-
-The local air field sees **visible emitting terrain only**. Offscreen and fully
-covered sources, including emitters hidden by glass, are outside that effect.
-The bounded world field and gather budget can omit a light when several sources compete. Screen-depth checks reduce visible obstruction
-errors but cannot recover hidden geometry or provide full local-light transport.
-Native block lighting still supplies its existing surface falloff and wall
-occlusion.
-
-Water is improved modestly and remains a weakness: distant cloud reflections
-are soft, and a finite normal-wave spectrum still has a recognizable swell.
-Offscreen shore is unavailable to screen reflections; misses use the same
-procedural sky/cloud field. The native mirror has no exposed terrain mask and
-contains a different sky, so it is not used. Waves affect normals/refraction,
-not the water mesh.
-
-Further public-Nightly limits remain:
-
-- The current Horizon renderer can lose distant terrain casters at short
-  full-detail distances. See [Horizon #19015](https://github.com/horizon-rust/horizon/pull/19015).
-- Entity materials retain native lighting; offscreen entity casters can leave
-  the native shadow map.
-- The world buffer is bounded gamma colour. Highlight shoulders preserve
-  gradation but cannot restore HDR radiance, and native transparent surfaces
-  still blend in gamma space.
-- The moon keeps its native phase texture. Only the added sky aureole estimates
-  phase from visible pixels; surface and water lunar light remain phase-agnostic.
-- Contact shade sees visible solid terrain. Motion uses spatial filtering without screen-space temporal accumulation or
-  object-motion guides. Native precipitation
-  ordering, and camera-biome snow/auroras, remain limitations.
+The same archive uses Iris/OptiFine-format programs on both routes.
+The smoke tests use Mesa llvmpipe OpenGL and lavapipe Vulkan under Xvfb,
+three chunks of vanilla terrain, and DH's 24-chunk radius. No hardware GPU
+performance, NeoForge, other Minecraft versions, Voxy, combined LOD renderers,
+or full transparency/depth/sky parity is qualified. DH shadows are disabled.
 
 ## Build and check
 
-Python 3.11+, Git and stable Rust are required.
+On Linux, install Python 3.11+ and `glslangValidator` (Ubuntu:
+`sudo apt-get install glslang-tools`).
 
 ```sh
-python3 tools/release.py check --self-test
-python3 tools/release.py build
+tools/check
 ```
 
-Both commands check post continuity directly in `pack/` and use Horizon’s
-unmodified validator to check the packed archive for the pinned Nightly.
-The ordinary-game admission check applies the pinned renderer’s additional
-manifest restrictions. The source tag is `nightly-source/2026-11-19-5ef7734`.
-[Horizon pin](compatibility/horizon.json) · [Tools and tests](tools/README.md)
+This recursively expands shader includes for static validation, compiles and
+links all GLSL program stages, and produces `dist/sunsunshader.zip`. The original
+loader-compatible include directives remain in the archive. Hosted CI runs this
+static part only; actual loader translation and driver behavior require the
+following smoke test.
 
-All shader code is original and Apache-2.0 licensed. Published mathematical
-methods are credited in source comments; no other shader pack is used as source.
+For the in-world smoke test, additionally install Xvfb, xdotool, ImageMagick,
+GNU coreutils and Mesa GL/Vulkan software drivers. Use the closed demo runtime
+from the LOD engineering report (on the development machine:
+`/home/coder/.local/state/crew-m3/reports/sunsunshader-lod-mc/runtime/26.3`).
+It contains the pinned client, JRE, classpath, assets and `dh-gl` / `dh-vk`
+subdirectories with mods, options, config and a cached `saves/Demo_World`.
+The runtime is external to Git; the smoke test copies the writable state and
+never modifies the source saves. It uses a standard demo session, not a paid
+account, and the saved camera is (-73.5, 84, 93.5), yaw/pitch 0.
 
-[Bliss Shaders](https://github.com/X0nk/Bliss-Shader) by Xonk was an early
-visual reference for Sunsun. Bliss adapts Chocapic13's V9 shaders and carries
-its own [license](https://github.com/X0nk/Bliss-Shader/blob/Stable/LICENSE.md).
+```sh
+tools/check /path/to/runtime/26.3 /path/to/evidence
+```
+
+Both backends run sequentially in separate temporary game directories and
+private Xvfb displays, each with a hard 580-second bound including forced
+termination. Java and Xvfb are terminated and reaped on exit. Evidence consists
+of `gl.jpg`, `vk.jpg`, `sheet.png`, debug screenshots and console/Xvfb logs.
+The command requires the pinned shader pack/pipeline and compile or draw log
+evidence; visually inspect the screenshots for near/far terrain and camera
+alignment. The neutral pack is not an image-quality or performance gate.
+
+## Shader layout
+
+`pack/shaders/` contains terrain and water `gbuffers_*` entrypoints, DH
+`dh_terrain` and `dh_water` entrypoints, and a final color passthrough.
+`lib/lighting.glsl`, `lib/atmosphere.glsl`, `lib/water.glsl`,
+`lib/tonemap.glsl`, and `lib/lod/depth.glsl` reserve the shared implementation
+boundaries for the look port. DH geometry bindings stay separate from vanilla
+geometry bindings. No diagnostic tint or custom atmospheric effect is applied.
+
+All shader code is Apache-2.0 licensed.

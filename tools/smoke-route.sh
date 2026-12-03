@@ -1,0 +1,137 @@
+#!/usr/bin/env bash
+# Invoked by tools/check under a process-group hard timeout.
+set -euo pipefail
+runtime=$1
+route=$2
+evidence=$3
+archive=$4
+case "$route" in gl|vk) ;; *) exit 2;; esac
+source="$runtime/dh-$route"
+scratch=$(mktemp -d "${TMPDIR:-/tmp}/sunsun-$route.XXXXXXXX")
+game="$scratch/game"
+log="$evidence/$route.log"
+xlog="$evidence/$route-xvfb.log"
+X= G=
+cleanup() {
+    trap - EXIT INT TERM HUP
+    for pid in "$G" "$X"; do
+        if [[ -n "$pid" ]]; then kill -TERM "$pid" 2>/dev/null || true; fi
+    done
+    sleep 2
+    for pid in "$G" "$X"; do
+        if [[ -n "$pid" ]]; then
+            kill -KILL "$pid" 2>/dev/null || true
+            wait "$pid" 2>/dev/null || true
+        fi
+    done
+    rm -rf -- "$scratch"
+}
+trap cleanup EXIT
+trap 'exit 143' TERM HUP
+trap 'exit 130' INT
+rm -f "$evidence/$route.jpg" "$evidence/$route-debug.jpg"
+mkdir -p "$game/saves" "$game/shaderpacks" "$game/tmp" "$scratch/xdg"
+chmod 700 "$scratch/xdg"
+# The sibling's closed demo saves already have the fixed camera at
+# (-73.5, 84, 93.5), yaw/pitch 0, and populated DH caches.
+cp -a "$source/saves/Demo_World" "$game/saves/"
+cp -a "$source/config" "$source/mods" "$source/options.txt" "$game/"
+cp "$archive" "$game/shaderpacks/sunsunshader.zip"
+mkdir -p "$game/vitrail"
+printf '%s\n' sunsunshader.zip > "$game/vitrail/pack.txt"
+sed -i 's/^shaderPack=.*/shaderPack=sunsunshader.zip/;s/^enableShaders=.*/enableShaders=true/' "$game/config/iris.properties"
+sed -i 's/^pauseOnLostFocus:.*/pauseOnLostFocus:false/' "$game/options.txt"
+# Never use or modify another worker's display or runtime cache.
+Xvfb -displayfd 3 -screen 0 960x540x24 +extension GLX -nolisten tcp -ac -noreset 3>"$scratch/display" >"$xlog" 2>&1 &
+X=$!
+for ((i=0; i<100; i++)); do
+    [[ -s "$scratch/display" ]] && break
+    kill -0 "$X" || exit 1
+    sleep 0.1
+done
+export DISPLAY=":$(cat "$scratch/display")"
+[[ "$DISPLAY" =~ ^:[0-9]+$ ]]
+export SDL_VIDEO_X11_FORCE_EGL=1 SDL_VIDEO_FORCE_EGL=1 SDL_OPENGL_EGL=1
+export LIBGL_ALWAYS_SOFTWARE=true LP_NUM_THREADS=4
+export VK_ICD_FILENAMES="${VK_ICD_FILENAMES:-/usr/share/vulkan/icd.d/lvp_icd.json}"
+export XDG_RUNTIME_DIR="$scratch/xdg" XDG_CACHE_HOME="$scratch/xdg/cache" XDG_CONFIG_HOME="$scratch/xdg/config"
+export TMPDIR="$game/tmp"
+ulimit -c 0
+cd "$game"
+# The fixture classpath is absolute; rebase it if the runtime was moved.
+classpath=$(python3 - "$runtime" <<'PY'
+import sys
+from pathlib import Path
+root = Path(sys.argv[1])
+entries = (root / "classpath").read_text().strip().split(":")
+rebased = []
+for entry in entries:
+    p = Path(entry)
+    if "libraries" in p.parts:
+        p = root.joinpath(*p.parts[p.parts.index("libraries"):])
+    elif p.name == "client.jar":
+        p = root / p.name
+    else:
+        raise SystemExit(f"Unexpected classpath entry: {entry}")
+    if not p.is_file():
+        raise SystemExit(f"Missing runtime dependency: {p}")
+    rebased.append(str(p))
+print(":".join(rebased))
+PY
+)
+"$runtime/jre/usr/lib/jvm/java-25-openjdk-amd64/bin/java" \
+    -Xmx3G -XX:ActiveProcessorCount=5 -XX:StackShadowPages=32 \
+    --enable-native-access=ALL-UNNAMED --add-exports java.base/jdk.internal.misc=ALL-UNNAMED \
+    -Djava.io.tmpdir="$TMPDIR" -Duser.home="$game" -Dfabric.development=true -Dfabric.gameVersion=26.3 \
+    -Dorg.lwjgl.system.SharedLibraryExtractPath="$game/natives" -Djava.awt.headless=false \
+    -Dminecraft.launcher.brand=sunsun-smoke -Dminecraft.launcher.version=1 \
+    -cp "$classpath" net.fabricmc.loader.impl.launch.knot.KnotClient \
+    --username Dev --version 26.3 --gameDir "$game" --assetsDir "$runtime/assets" --assetIndex 34 \
+    --uuid 00000000000000000000000000000000 --accessToken 0 --versionType release \
+    --width 960 --height 540 --demo --quickPlaySingleplayer Demo_World >"$log" 2>&1 &
+G=$!
+wait_log() {
+    local pattern=$1 seconds=$2
+    for ((i=0; i<seconds; i++)); do
+        if grep -Eq "$pattern" "$log"; then return 0; fi
+        kill -0 "$G" 2>/dev/null || { tail -60 "$log" >&2; return 1; }
+        sleep 1
+    done
+    echo "Missing log evidence ($route): $pattern" >&2
+    tail -60 "$log" >&2
+    return 1
+}
+wait_log 'logged in with entity id [0-9]+ at \(-73\.5, 84\.0, 93\.5\)' 150
+if [[ "$route" == gl ]]; then
+    wait_log 'Using shaderpack: sunsunshader\.zip' 30
+    wait_log 'Creating pipeline for dimension minecraft:overworld' 30
+    wait_log 'Shader loaded sucessfully\.' 90
+    grep -Ei 'Using shaderpack|Creating pipeline|Loading shader|Shader loaded|logged in with entity id|OPEN_GL|GL version' "$log"
+else
+    wait_log 'Drawing the distant far terrain pass with dh_terrain of sunsunshader(\.zip)? at render stage' 90
+    wait_log 'The distant pass records its first draw with dh_terrain' 30
+    wait_log 'The distant_water pass records its first draw with dh_water' 30
+    wait_log 'records its first draw with gbuffers_terrain' 30
+    grep -Ei 'compiled ahead|Drawing the distant|first draw|logged in with entity id|Blaze3D: VULKAN|Vulkan driver' "$log"
+fi
+# Let the fixture's cached LODs and near terrain finish drawing.
+sleep 15
+kill -0 "$G"
+if grep -Eiq 'shader compilation failed|failed to compile (shader|program)|shader compile error|failed to load shaderpack|error compiling shader|failed to link (shader|program)|Shader compilation error' "$log"; then
+    echo "Shader compilation/load failure in $log" >&2
+    exit 1
+fi
+# The standard demo opens its Continue Playing dialog on every join.
+# Dismiss that UI without moving the in-world camera.
+import -window root -quality 90 "$evidence/$route-before-dismiss.jpg"
+xdotool mousemove --sync 590 378 click 1
+sleep 10
+# Hide HUD for the visual evidence; restore it before the F3 capture.
+xdotool key F1
+sleep 2
+import -window root -quality 94 "$evidence/$route.jpg"
+xdotool key F1
+xdotool key F3
+sleep 2
+import -window root -quality 94 "$evidence/$route-debug.jpg"
+echo "$route screenshot: $evidence/$route.jpg"

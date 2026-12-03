@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+if (( $# > 2 )); then
+    echo "Usage: tools/check [runtime/26.3 [evidence-directory]]" >&2
+    exit 2
+fi
+python3 "$root/tools/static-check.py"
+if (( $# == 0 )); then exit 0; fi
+runtime=$(realpath "$1")
+mkdir -p "${2:-$root/.build/smoke-evidence}"
+evidence=$(realpath "${2:-$root/.build/smoke-evidence}")
+# The inner trap terminates and reaps the Java and Xvfb children; timeout
+# also controls their process group in case of a stuck shell or child.
+active=
+cleanup() {
+    if [[ -n "$active" ]]; then
+        kill -TERM "$active" 2>/dev/null || true
+        wait "$active" 2>/dev/null || true
+    fi
+}
+trap cleanup EXIT
+trap 'exit 143' TERM HUP
+trap 'exit 130' INT
+rm -f "$evidence/sheet.png"
+for route in gl vk; do
+    timeout --signal=TERM --kill-after=10s 570s \
+        "$root/tools/smoke-route.sh" "$runtime" "$route" "$evidence" "$root/dist/sunsunshader.zip" &
+    active=$!
+    wait "$active"
+    active=
+done
+convert "$evidence/gl.jpg" "$evidence/vk.jpg" +append "$evidence/sheet.png"
