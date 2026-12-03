@@ -12,8 +12,8 @@ SUNSUN_SCENES=(
     "noon|difficulty peaceful;time set 6000"
     "sunset|time set 12600"
     "night|time set 18000"
-    # A sealed stone room 10 m under the camera: one torch, one glowstone.
-    "cave|tp @s -73.5 40 93.5 0 10;fill -80 37 88 -66 45 105 stone hollow;setblock -70 38 99 torch;setblock -76 42 105 glowstone"
+    # Build and light the sealed room before teleporting into it.
+    "cave|fill -80 37 88 -66 45 105 stone hollow;setblock -70 38 99 torch;setblock -76 42 105 glowstone;tp @s -73.5 40 93.5 0 10"
     # A plains village on a cleared coast platform (the demo save is taiga
     # forest): grass and a sand beach at y=63, houses from vanilla templates,
     # lamp posts and two oaks. The camera stands on a mound at the west edge facing the sea.
@@ -64,7 +64,11 @@ python3 "$(dirname -- "$0")/scene-fixture.py" "$game/saves/Demo_World"
 mkdir -p "$game/vitrail"
 printf '%s\n' sunsunshader.zip > "$game/vitrail/pack.txt"
 sed -i 's/^shaderPack=.*/shaderPack=sunsunshader.zip/;s/^enableShaders=.*/enableShaders=true/' "$game/config/iris.properties"
-sed -i 's/^pauseOnLostFocus:.*/pauseOnLostFocus:false/' "$game/options.txt"
+# A missed chat-open keystroke must not let typed commands change the pack.
+sed -i -E \
+    -e 's/^pauseOnLostFocus:.*/pauseOnLostFocus:false/' \
+    -e 's/^(key_(iris[.]keybind|key[.]vitrail)[^:]*):.*/\1:key.keyboard.unknown/' \
+    "$game/options.txt"
 # Never use or modify another worker's display or runtime cache.
 Xvfb -displayfd 3 -screen 0 960x540x24 +extension GLX -nolisten tcp -ac -noreset 3>"$scratch/display" >"$xlog" 2>&1 &
 X=$!
@@ -179,4 +183,8 @@ for scene in "${SUNSUN_SCENES[@]}"; do
     xdotool key F1
 done
 kill -0 "$G"
+if grep -Eiq '\[CHAT\].*shaders (are )?disabled' "$log"; then
+    echo "Shaderpack was disabled during the smoke test ($route): $log" >&2
+    exit 1
+fi
 echo "$route screenshot: $evidence/$route.jpg"
