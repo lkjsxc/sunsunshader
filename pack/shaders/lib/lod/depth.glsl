@@ -19,9 +19,13 @@ const int SS_DEPTH_LOD = 2;
 struct SsDepth {
     int source;     // SS_DEPTH_*
     vec3 view;      // view-space position in blocks (sky: unit direction)
-    vec3 world;     // camera-relative world-space offset (sky: unit direction)
+    vec3 world;     // world-axis position relative to cameraPosition (sky: direction)
     float distance; // blocks along the ray (sky: 0)
 };
+
+vec3 ss_view_direction(vec3 view) {
+    return mat3(gbufferModelViewInverse) * view;
+}
 
 vec3 ss_unproject(mat4 inverseProjection, vec2 uv, float depth) {
     vec4 p = inverseProjection * vec4(vec3(uv, depth) * 2.0 - 1.0, 1.0);
@@ -49,10 +53,12 @@ SsDepth ss_scene_depth(vec2 uv, bool opaque) {
     }
     if (d.source == SS_DEPTH_SKY) {
         d.view = normalize(ss_unproject(gbufferProjectionInverse, uv, 1.0));
-        d.world = mat3(gbufferModelViewInverse) * d.view;
+        d.world = ss_view_direction(d.view);
         d.distance = 0.0;
     } else {
-        d.world = mat3(gbufferModelViewInverse) * d.view;
+        // The inverse view's translation returns positions to the same
+        // cameraPosition origin used by the shadow map and world-space water.
+        d.world = (gbufferModelViewInverse * vec4(d.view, 1.0)).xyz;
         d.distance = length(d.view);
     }
     return d;

@@ -106,12 +106,8 @@ float ss_water_glitter(vec3 normal, vec3 view, vec3 light, float roughness) {
 
 uniform sampler2D colortex0;
 
-vec3 ss_water_to_view(vec3 world) {
-    return mat3(gbufferModelView) * world;
-}
-
 vec2 ss_water_to_uv(vec3 world, out float eyeDepth) {
-    vec4 clip = gbufferProjection * vec4(ss_water_to_view(world), 1.0);
+    vec4 clip = gbufferProjection * (gbufferModelView * vec4(world, 1.0));
     eyeDepth = clip.w;
     return clip.xy / max(abs(clip.w), 0.000001) * 0.5 + 0.5;
 }
@@ -169,7 +165,7 @@ vec4 ss_water_ssr(vec3 origin, vec3 direction, float surfaceY) {
 // front: the water surface (translucent depth); opaque: what lies beneath.
 // light = (block, sky) levels of the water surface.
 vec3 ss_water(vec2 uv, SsDepth front, SsDepth opaque, vec2 light) {
-    vec3 view = -normalize(front.world);
+    vec3 view = -normalize(ss_view_direction(front.view));
     float footprint = ss_water_footprint(front.distance, view.y);
     vec3 normal = ss_water_wave_normal(front.world, footprint);
     vec3 reflectionNormal = ss_water_visible_normal(view, normal);
@@ -181,7 +177,7 @@ vec3 ss_water(vec2 uv, SsDepth front, SsDepth opaque, vec2 light) {
     // A vanishing water column transmits its actual bank without a hard
     // reflected line: scene depth, not a painted shoreline.
     float shore = smoothstep(0.015, 0.32, thickness);
-    vec2 slopeView = (ss_water_to_view(normal - vec3(0.0, 1.0, 0.0))).xy;
+    vec2 slopeView = (mat3(gbufferModelView) * (normal - vec3(0.0, 1.0, 0.0))).xy;
     vec2 shift = slopeView * min(thickness * 0.012, 0.060) * shore / (1.0 + front.distance * 0.018);
     vec2 refractedUv = clamp(uv + shift, vec2(0.001), vec2(0.999));
     SsDepth moved = ss_scene_depth(refractedUv, true);

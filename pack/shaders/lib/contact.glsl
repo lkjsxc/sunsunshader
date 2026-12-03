@@ -18,7 +18,7 @@ float ss_contact_occlusion(vec2 uv, SsDepth surface, vec3 normal) {
         vec2 tap = clamp(uv + vec2(cos(angle), sin(angle)) * radius / resolution, vec2(0.001), vec2(0.999));
         SsDepth other = ss_scene_depth(tap, true);
         if (other.source == SS_DEPTH_SKY) continue;
-        vec3 delta = other.world - surface.world;
+        vec3 delta = ss_view_direction(other.view - surface.view);
         float distance = length(delta);
         float elevation = max(dot(normal, delta / max(distance, 0.001)) - 0.07, 0.0);
         float range = (1.0 - smoothstep(0.35, 1.65, distance)) * smoothstep(0.025, 0.10, distance);

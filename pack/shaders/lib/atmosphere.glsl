@@ -214,13 +214,12 @@ vec3 ss_rainbow(vec3 ray) {
 // Beer-Lambert attenuation with an analytic exponential height layer, applied
 // once per pixel to whichever surface (vanilla or DH) owns it.
 
-float ss_air_amount(vec3 position) {
+float ss_air_amount(vec3 position, float cameraHeight) {
     float distance = length(position);
     float day = ss_daylight();
     float dayTime = float(worldTime) / 24000.0;
     float morningPhase = fract(dayTime - 0.02 + 0.5) - 0.5;
     float morning = exp(-pow(morningPhase * 12.0, 2.0));
-    float cameraHeight = cameraPosition.y;
     float endHeight = cameraHeight + position.y;
     float lowLayer = exp(-max((cameraHeight + endHeight) * 0.5 - 63.0, 0.0) / 24.0);
     float outside = smoothstep(0.05, 0.75, ss_eye_light().y);
@@ -254,13 +253,13 @@ vec3 ss_camera_fog(vec3 color, vec3 airResult, float distance) {
     return result;
 }
 
-// position: camera-relative world offset in blocks; skyLight: the surface's
+// position: eye-relative world offset in blocks; skyLight: the surface's
 // sky level. An enclosed ray cannot collect an unoccluded blue sky.
-vec3 ss_fog(vec3 color, vec3 position, float skyLight) {
+vec3 ss_fog(vec3 color, vec3 position, float cameraHeight, float skyLight) {
     float distance = length(position);
     vec3 air = ss_atmosphere(position / max(distance, 0.001));
     float open = min(clamp(skyLight, 0.0, 1.0), ss_eye_light().y);
-    float amount = ss_air_amount(position);
+    float amount = ss_air_amount(position, cameraHeight);
     // Haze scatters sunlight forward: a warm glow around the sun that grows
     // with distance and low sun, and thickens near the ground at the horizon.
     vec3 ray = position / max(distance, 0.001);

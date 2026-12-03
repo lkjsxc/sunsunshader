@@ -25,5 +25,6 @@ void main() {
     if (surfaceClass == SS_CLASS_WATER && front.source != SS_DEPTH_SKY) {
         color = ss_water(uv, front, opaque, data.zw);
     }
-    outColor = vec4(ss_fog(color, front.world, data.w), 1.0);
+    float eyeHeight = cameraPosition.y + gbufferModelViewInverse[3].y;
+    outColor = vec4(ss_fog(color, ss_view_direction(front.view), eyeHeight, data.w), 1.0);
 }
