@@ -5,6 +5,7 @@ out vec2 lmCoord;
 out vec4 vertexColor;
 out vec3 worldNormal;
 out float emission;
+in vec4 mc_Entity;
 #ifdef IRIS_FEATURE_BLOCK_EMISSION_ATTRIBUTE
 in vec4 at_midBlock;
 #endif
@@ -18,5 +19,10 @@ void main() {
 #else
     emission = 0.0;
 #endif
-    worldNormal = mat3(gbufferModelViewInverse) * normalize(gl_NormalMatrix * gl_Normal);
+    // Crossed grass quads are a cutout representation of a tuft. Use the
+    // model's upward shade direction for irradiance and contact shading, so
+    // the two sides of a blade receive the same light.
+    bool grass = abs(mc_Entity.x - 10002.0) < 0.5;
+    worldNormal = grass ? vec3(0.0, 1.0, 0.0)
+                        : mat3(gbufferModelViewInverse) * normalize(gl_NormalMatrix * gl_Normal);
 }
