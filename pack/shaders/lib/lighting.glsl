@@ -74,8 +74,16 @@ vec3 ss_surface_emission(vec3 albedo, float amount) {
 
 // Full surface response: lit albedo plus emission with the source shoulder,
 // bounded to the world range.
-vec3 ss_shade(vec3 albedo, vec3 normal, vec2 light, float emission, vec3 shadow) {
-    vec3 color = albedo * ss_surface_light(normal, light, emission, shadow);
+vec3 ss_shade(vec3 albedo, vec3 normal, vec2 light, float emission, vec3 shadow, float grassTransmission) {
+    vec3 illumination = ss_surface_light(normal, light, emission, shadow);
+    if (grassTransmission > 0.0) {
+        // Low-angle light crosses the thin tips of the blades. Keep the same
+        // skylight and shadow gates as direct light on the meadow.
+        float grazingSun = 1.0 - smoothstep(0.08, 0.46, ss_sun_direction().y);
+        float sun = 0.33 * grazingSun * ss_daylight() * (1.0 - rainStrength * 0.88);
+        illumination += ss_sun_color() * shadow * (grassTransmission * sun * smoothstep(0.015, 0.38, light.y));
+    }
+    vec3 color = albedo * illumination;
     color += ss_surface_emission(albedo, emission);
     if (emission > 0.001) {
         // Continuous source shoulder avoids a flat hue-normalized lava plateau.

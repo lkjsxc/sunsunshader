@@ -27,6 +27,6 @@ void main() {
         return;
     }
     vec3 shadow = ss_shadow_visibility(feetPosition, normal, gl_FragCoord.xy);
-    outColor = vec4(ss_shade(ss_srgb_to_linear(albedo.rgb), normal, light, 0.0, shadow), albedo.a);
+    outColor = vec4(ss_shade(ss_srgb_to_linear(albedo.rgb), normal, light, 0.0, shadow, 0.0), albedo.a);
     outMaterial = vec4(SS_CLASS_RADIANCE, 0.0, 0.0, 1.0);
 }

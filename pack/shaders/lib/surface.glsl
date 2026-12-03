@@ -4,7 +4,7 @@
 //   colortex0  rgb linear albedo for deferred surfaces, otherwise linear
 //              radiance (sky, forward-lit fallbacks); a coverage.
 //   colortex1  xy octahedral world normal, z block light, w sky light (0..1).
-//   colortex2  x surface class, y emission (0..1).
+//   colortex2  x surface class, y emission, z grass transmission (0..1).
 // The deferred pass lights only SS_CLASS_SURFACE and SS_CLASS_LOD; every other
 // class already holds radiance and passes through unchanged. Sky pixels are
 // replaced by the deferred sky.
