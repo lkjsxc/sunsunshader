@@ -5,10 +5,6 @@
 // the surface normal removes part of its diffuse fill. Fixed world-scale taps,
 // no frame jitter. Returns a radiance multiplier in 0.5..1.
 
-uniform mat4 gbufferProjection;
-uniform float viewWidth;
-uniform float viewHeight;
-
 float ss_contact_occlusion(vec2 uv, SsDepth surface, vec3 normal) {
     float viewDepth = max(surface.distance, 0.25);
     float pixelsPerBlock = gbufferProjection[1][1] * viewHeight * 0.5 / viewDepth;

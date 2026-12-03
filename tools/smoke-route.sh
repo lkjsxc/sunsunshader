@@ -15,9 +15,14 @@ SUNSUN_SCENES=(
     # A plains village on a cleared coast platform (the demo save is taiga
     # forest): grass and a sand beach at y=63, houses from vanilla templates,
     # lamp posts and two oaks. The camera stands on a mound at the west edge facing the sea.
-    "village|time set 5000;tp @s -46 64 44 -90 8;fill -44 64 30 -6 84 58 air;fill -58 64 28 -45 84 58 air;fill -58 63 28 -45 63 58 grass_block;fill -49 63 34 -45 69 38 grass_block;fill -44 63 30 -17 63 58 grass_block;fill -16 63 30 -10 63 58 sand;place template minecraft:village/plains/houses/plains_small_house_1 -36 63 34;place template minecraft:village/plains/houses/plains_medium_house_1 -28 63 46;place template minecraft:village/plains/houses/plains_big_house_1 -40 63 48;place template minecraft:village/plains/houses/plains_library_1 -26 63 33;place template minecraft:village/plains/houses/plains_meeting_point_4 -33 63 42;place feature minecraft:oak -22 63 50;place feature minecraft:oak -22 63 40;fill -31 64 45 -31 66 45 oak_fence;setblock -31 67 45 lantern;fill -24 64 43 -24 66 43 oak_fence;setblock -24 67 43 lantern;@sleep 12;tp @s -47 70 36 -62 4;@sleep 12"
+    "village|time set 5000;tp @s -46 64 44 -90 8;fill -44 64 30 -6 84 58 air;fill -58 64 28 -45 84 58 air;fill -58 63 28 -45 63 58 grass_block;fill -49 63 34 -45 69 38 grass_block;fill -44 63 30 -17 63 58 grass_block;fill -16 63 30 -10 63 58 sand;place template minecraft:village/plains/houses/plains_small_house_1 -36 63 34;place template minecraft:village/plains/houses/plains_medium_house_1 -28 63 46;place template minecraft:village/plains/houses/plains_big_house_1 -40 63 48;place template minecraft:village/plains/houses/plains_library_1 -26 63 33;place template minecraft:village/plains/houses/plains_meeting_point_4 -33 63 42;place feature minecraft:oak -22 63 50;place feature minecraft:oak -22 63 40;fill -31 64 45 -31 66 45 oak_fence;setblock -31 67 45 lantern;fill -24 64 43 -24 66 43 oak_fence;setblock -24 67 43 lantern;@sleep 12;tp @s -47 70 36 -62 4;kill @e[type=!player];@sleep 12"
     # The same village under the moon.
     "village-night|time set 18000;@sleep 8"
+    # Shallow sand terraces off a beach, looking east over the sea (1, 2, 3 and
+    # 4 blocks of water): the turquoise shelf, absorption and reflection.
+    "shore|time set 4500;fill -30 63 60 -9 90 84 air;fill -8 63 60 20 90 84 air;fill -30 62 60 -10 62 84 sand;fill -9 55 62 -4 61 82 sand;fill -3 55 62 2 60 82 sand;fill 3 55 62 8 59 82 sand;fill 9 55 62 14 58 82 sand;tp @s -11 63 72 -90 9;kill @e[type=!player];@sleep 12"
+    # The same shore with the low sun rising over the sea.
+    "shore-golden|time set 23300;@sleep 8"
 )
 # SUNSUN_ONLY="name ..." captures just those scenes (probe runs).
 source="$runtime/dh-$route"

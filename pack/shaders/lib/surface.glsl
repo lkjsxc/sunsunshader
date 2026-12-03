@@ -14,6 +14,9 @@ const float SS_CLASS_LOD = 2.0;
 // Radiance drawn over the sky without depth (DH clouds draw before deferred):
 // the deferred sky keeps these pixels.
 const float SS_CLASS_SKY_RADIANCE = 3.0;
+// Water surface: the composite pass shades it from the opaque scene beneath.
+// colortex0 carries zero coverage there; colortex1 the up normal and light.
+const float SS_CLASS_WATER = 4.0;
 
 vec3 ss_srgb_to_linear(vec3 c) {
     c = clamp(c, 0.0, 1.0);

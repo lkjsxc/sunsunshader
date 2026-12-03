@@ -3,6 +3,11 @@
 // Loader uniforms shared by the libraries; declared once per program.
 uniform mat4 gbufferModelViewInverse;
 uniform mat4 gbufferProjectionInverse;
+uniform mat4 gbufferProjection;
+uniform mat4 gbufferModelView;
+uniform float viewWidth;
+uniform float viewHeight;
+uniform float frameTimeCounter;
 uniform vec3 sunPosition;
 uniform vec3 cameraPosition;
 uniform float rainStrength;
