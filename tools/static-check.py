@@ -43,13 +43,16 @@ def main():
             expanded.parent.mkdir(parents=True, exist_ok=True)
             expanded.write_text(expand(source))
             programs.setdefault(rel.with_suffix(""), []).append(str(expanded))
-        required = {"gbuffers_terrain", "gbuffers_water", "dh_terrain", "dh_water", "final"}
+        required = {"gbuffers_terrain", "gbuffers_water", "gbuffers_textured", "gbuffers_basic",
+                    "dh_terrain", "dh_water", "deferred", "final"}
         for name in required:
             if not all((SHADERS / (name + ext)).is_file() for ext in (".vsh", ".fsh")):
                 raise ValueError(f"Missing required vertex/fragment program: {name}")
         for name, stages in programs.items():
-            print(f"Validating {name}", flush=True)
-            subprocess.run([validator, "-l", *stages], check=True)
+            # Loaders define DISTANT_HORIZONS only when DH is active: check both.
+            for defines in ([], ["-DDISTANT_HORIZONS"]):
+                print(f"Validating {name} {' '.join(defines)}", flush=True)
+                subprocess.run([validator, "-l", *defines, *stages], check=True)
     archive = ROOT / "dist/sunsunshader.zip"
     archive.parent.mkdir(exist_ok=True)
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as out:

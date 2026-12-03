@@ -1,15 +1,18 @@
 #version 330 compatibility
-#include "/lib/lighting.glsl"
-#include "/lib/atmosphere.glsl"
+#include "/lib/surface.glsl"
 in vec2 texCoord;
 in vec2 lmCoord;
 in vec4 vertexColor;
+in vec3 worldNormal;
 uniform sampler2D gtexture;
-uniform sampler2D lightmap;
-/* RENDERTARGETS: 0 */
-layout(location=0) out vec4 outColor;
+/* RENDERTARGETS: 0,1,2 */
+layout(location=0) out vec4 outAlbedo;
+layout(location=1) out vec4 outNormalLight;
+layout(location=2) out vec4 outMaterial;
 void main() {
-    vec4 albedo = texture(gtexture,texCoord) * vertexColor;
-    if(albedo.a < 0.1) discard;
-    outColor = vec4(albedo.rgb * texture(lightmap,lmCoord).rgb,albedo.a);
+    vec4 albedo = texture(gtexture, texCoord) * vertexColor;
+    if (albedo.a < 0.1) discard;
+    outAlbedo = vec4(ss_srgb_to_linear(albedo.rgb), 1.0);
+    outNormalLight = vec4(ss_encode_normal(normalize(worldNormal)), ss_vanilla_light(lmCoord));
+    outMaterial = vec4(SS_CLASS_SURFACE, 0.0, 0.0, 1.0);
 }

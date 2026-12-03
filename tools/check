@@ -30,4 +30,11 @@ for route in gl vk; do
     wait "$active"
     active=
 done
-convert "$evidence/gl.jpg" "$evidence/vk.jpg" +append "$evidence/sheet.png"
+# One row per captured scene: GL left, VK right.
+rows=()
+for name in "" -noon -sunset -night; do
+    convert "$evidence/gl$name.jpg" "$evidence/vk$name.jpg" +append "$evidence/row$name.png"
+    rows+=("$evidence/row$name.png")
+done
+convert "${rows[@]}" -append "$evidence/sheet.png"
+rm -f "${rows[@]}"

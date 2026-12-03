@@ -6,6 +6,11 @@ route=$2
 evidence=$3
 archive=$4
 case "$route" in gl|vk) ;; *) exit 2;; esac
+SUNSUN_SCENES=(
+    "noon|time set 6000"
+    "sunset|time set 12600"
+    "night|time set 18000"
+)
 source="$runtime/dh-$route"
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/sunsun-$route.XXXXXXXX")
 game="$scratch/game"
@@ -37,6 +42,9 @@ chmod 700 "$scratch/xdg"
 cp -a "$source/saves/Demo_World" "$game/saves/"
 cp -a "$source/config" "$source/mods" "$source/options.txt" "$game/"
 cp "$archive" "$game/shaderpacks/sunsunshader.zip"
+# Scene fixture: on the copy only, allow commands and freeze time and weather
+# so each /time scene below stays fixed while it is captured.
+python3 "$(dirname -- "$0")/scene-fixture.py" "$game/saves/Demo_World"
 mkdir -p "$game/vitrail"
 printf '%s\n' sunsunshader.zip > "$game/vitrail/pack.txt"
 sed -i 's/^shaderPack=.*/shaderPack=sunsunshader.zip/;s/^enableShaders=.*/enableShaders=true/' "$game/config/iris.properties"
@@ -134,4 +142,19 @@ xdotool key F1
 xdotool key F3
 sleep 2
 import -window root -quality 94 "$evidence/$route-debug.jpg"
+xdotool key F3
+# Fixed scenes: "name|command". Chat is part of the hidden HUD.
+for scene in "${SUNSUN_SCENES[@]}"; do
+    name=${scene%%|*}
+    xdotool key slash
+    sleep 1
+    xdotool type --delay 20 "${scene#*|}"
+    xdotool key Return
+    sleep 6
+    xdotool key F1
+    sleep 2
+    import -window root -quality 94 "$evidence/$route-$name.jpg"
+    xdotool key F1
+done
+kill -0 "$G"
 echo "$route screenshot: $evidence/$route.jpg"

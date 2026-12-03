@@ -1,13 +1,15 @@
 #version 330 compatibility
-#include "/lib/lighting.glsl"
-#include "/lib/atmosphere.glsl"
+#include "/lib/surface.glsl"
 in vec4 lodColor;
 in vec2 lodLight;
-in vec3 viewPosition;
-uniform sampler2D lightmap;
-/* RENDERTARGETS: 0 */
-layout(location=0) out vec4 outColor;
+in vec3 worldNormal;
+/* RENDERTARGETS: 0,1,2 */
+layout(location=0) out vec4 outAlbedo;
+layout(location=1) out vec4 outNormalLight;
+layout(location=2) out vec4 outMaterial;
 void main() {
-    // DH supplies averaged vertex color; do not apply a diagnostic tint.
-    outColor = lodColor;
+    // DH supplies one averaged colour per face: coarse albedo, no texture detail.
+    outAlbedo = vec4(ss_srgb_to_linear(lodColor.rgb), 1.0);
+    outNormalLight = vec4(ss_encode_normal(normalize(worldNormal)), ss_vanilla_light(lodLight));
+    outMaterial = vec4(SS_CLASS_LOD, 0.0, 0.0, 1.0);
 }

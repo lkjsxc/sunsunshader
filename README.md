@@ -40,7 +40,7 @@ tools/check
 ```
 
 This recursively expands shader includes for static validation, compiles and
-links all GLSL program stages, and produces `dist/sunsunshader.zip`. The original
+links all GLSL program stages with and without `DISTANT_HORIZONS` defined, and produces `dist/sunsunshader.zip`. The original
 loader-compatible include directives remain in the archive. Hosted CI runs this
 static part only; actual loader translation and driver behavior require the
 following smoke test.
@@ -61,19 +61,31 @@ tools/check /path/to/runtime/26.3 /path/to/evidence
 
 Both backends run sequentially in separate temporary game directories and
 private Xvfb displays, each with a hard 580-second bound including forced
-termination. Java and Xvfb are terminated and reaped on exit. Evidence consists
-of `gl.jpg`, `vk.jpg`, `sheet.png`, debug screenshots and console/Xvfb logs.
+termination. Java and Xvfb are terminated and reaped on exit. On its copy of the save
+the test enables commands and freezes time and weather, then captures the
+loaded view and fixed `noon`, `sunset` and `night` scenes through `/time set`.
+Evidence consists of `gl.jpg`, `vk.jpg`, `gl-<scene>.jpg`, `vk-<scene>.jpg`,
+`sheet.png` (one row per scene, GL left, VK right), debug screenshots and
+console/Xvfb logs.
 The command requires the pinned shader pack/pipeline and compile or draw log
 evidence; visually inspect the screenshots for near/far terrain and camera
 alignment. The neutral pack is not an image-quality or performance gate.
 
 ## Shader layout
 
-`pack/shaders/` contains terrain and water `gbuffers_*` entrypoints, DH
-`dh_terrain` and `dh_water` entrypoints, and a final color passthrough.
-`lib/lighting.glsl`, `lib/atmosphere.glsl`, `lib/water.glsl`,
-`lib/tonemap.glsl`, and `lib/lod/depth.glsl` reserve the shared implementation
-boundaries for the look port. DH geometry bindings stay separate from vanilla
-geometry bindings. No diagnostic tint or custom atmospheric effect is applied.
+Geometry programs write one adapter-neutral surface contract
+(`lib/surface.glsl`): `colortex0` linear albedo, `colortex1` octahedral world
+normal plus block and sky light, `colortex2` surface class and emission.
+`gbuffers_terrain` and `dh_terrain` write lit-later surfaces; `deferred` lights
+them with `lib/lighting.glsl`. Geometry drawn after `deferred` (water, DH water,
+and the `gbuffers_textured` / `gbuffers_basic` fallbacks for entities, hand,
+particles and weather) is lit forward with the same functions and marked as
+finished radiance. The vanilla sky, sun, moon and clouds are kept as radiance.
+`lib/lod/depth.glsl` resolves each pixel to sky, vanilla or DH depth and
+reconstructs a view-space position with that source's own inverse projection;
+raw depths from the two projections are never compared. `final` is the only
+display transform (`lib/tonemap.glsl`). DH geometry bindings stay separate from
+vanilla geometry bindings. `lib/atmosphere.glsl` and `lib/water.glsl` are
+reserved for the later look slices.
 
 All shader code is Apache-2.0 licensed.
