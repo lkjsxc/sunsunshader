@@ -52,10 +52,10 @@ vec3 ss_surface_light(vec3 normal, vec2 light, float emission, vec3 shadow) {
     vec3 skyFill = mix(vec3(0.235, 0.31, 0.45), vec3(0.31, 0.34, 0.39), rain) * (0.78 * day);
     vec3 bounce = vec3(0.070, 0.058, 0.040) * day * (1.0 - rain * 0.45) * (0.75 - 0.40 * up);
     vec3 sunlight = ss_sun_color() * (1.45 * ndl * day * directWeather);
-    vec3 moonlight = vec3(0.060, 0.095, 0.15) * ndm * night;
+    vec3 moonlight = vec3(0.040, 0.066, 0.125) * ndm * night;
     // Moonlit night sky ambient keeps open terrain readable and blue; it
     // scales with the sky level, so sealed spaces stay exactly black.
-    vec3 nightFill = vec3(0.030, 0.045, 0.080) * night;
+    vec3 nightFill = vec3(0.020, 0.034, 0.070) * night;
     vec3 illumination = open * (skyFill * skyDirection + bounce + nightFill * skyDirection)
         + directOpen * shadow * (sunlight + moonlight);
     float blockLevel = clamp(light.x, 0.0, 1.0);
@@ -64,7 +64,7 @@ vec3 ss_surface_light(vec3 normal, vec2 light, float emission, vec3 shadow) {
         float fade = day * (1.0 - 0.5 * clamp(rain, 0.0, 1.0));
         lampShare = 1.0 - fade * (1.0 - ss_daylight_lamp_share(skyLevel));
     }
-    illumination += SS_LAMP * (pow(blockLevel, 2.35) * 2.05) * lampShare;
+    illumination += SS_LAMP * (pow(blockLevel, 5.0) * 2.8) * lampShare;
     return mix(illumination, max(illumination, vec3(0.9)), nightVision);
 }
 
