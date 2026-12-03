@@ -260,7 +260,16 @@ vec3 ss_fog(vec3 color, vec3 position, float skyLight) {
     float distance = length(position);
     vec3 air = ss_atmosphere(position / max(distance, 0.001));
     float open = min(clamp(skyLight, 0.0, 1.0), ss_eye_light().y);
+    float amount = ss_air_amount(position);
+    // Haze scatters sunlight forward: a warm glow around the sun that grows
+    // with distance and low sun, and thickens near the ground at the horizon.
+    vec3 ray = position / max(distance, 0.001);
+    float sunDot = max(dot(ray, ss_sun_direction()), 0.0);
+    float lowSun = 1.0 - smoothstep(0.05, 0.45, ss_sun_direction().y);
+    air += ss_sun_color() * ss_daylight() * (pow(sunDot, 5.0) * (0.10 + 0.22 * lowSun) * (1.0 - rainStrength));
     air *= smoothstep(0.03, 0.60, open);
-    return ss_camera_fog(color, mix(color, air, ss_air_amount(position)), distance);
+    float hazy = 1.0 - exp(-distance * 0.00045 * (1.0 + lowSun) * mix(0.25, 1.0, smoothstep(0.05, 0.75, ss_eye_light().y)));
+    amount = 1.0 - (1.0 - amount) * (1.0 - hazy * 0.55);
+    return ss_camera_fog(color, mix(color, air, amount), distance);
 }
 #endif

@@ -64,7 +64,7 @@ vec3 ss_surface_light(vec3 normal, vec2 light, float emission, vec3 shadow) {
         float fade = day * (1.0 - 0.5 * clamp(rain, 0.0, 1.0));
         lampShare = 1.0 - fade * (1.0 - ss_daylight_lamp_share(skyLevel));
     }
-    illumination += SS_LAMP * (pow(blockLevel, 5.0) * 2.8) * lampShare;
+    illumination += SS_LAMP * (pow(blockLevel, 6.5) * 3.4) * lampShare;
     return mix(illumination, max(illumination, vec3(0.9)), nightVision);
 }
 

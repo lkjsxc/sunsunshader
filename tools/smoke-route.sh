@@ -7,7 +7,9 @@ evidence=$3
 archive=$4
 case "$route" in gl|vk) ;; *) exit 2;; esac
 SUNSUN_SCENES=(
-    "noon|time set 6000"
+    # Peaceful first: a creeper reaching the camera during a slow software-GL/VK
+    # frame ended a run on the death screen (12-03).
+    "noon|difficulty peaceful;time set 6000"
     "sunset|time set 12600"
     "night|time set 18000"
     # A sealed stone room 10 m under the camera: one torch, one glowstone.

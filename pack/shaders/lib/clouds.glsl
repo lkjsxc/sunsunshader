@@ -197,10 +197,10 @@ vec3 ss_cumulus_origin(vec3 world) {
 // cone-filtered traversal used by water.
 vec3 ss_cumulus_transport(vec3 ray, vec3 behind, vec3 air, vec3 originWorld, bool reflected, float angularCone) {
     vec3 origin = ss_cumulus_origin(originWorld);
-    int count = 14;
-    float range = 2900.0;
-    int sampleCap = 3;
-    if (reflected) { count = 10; range = 1800.0; sampleCap = 2; }
+    int count = 10;
+    float range = 2400.0;
+    int sampleCap = 2;
+    if (reflected) { count = 7; range = 1500.0; }
     float start = 0.0;
     float finish = range;
     if (abs(ray.y) < 0.0001) {
@@ -231,7 +231,7 @@ vec3 ss_cumulus_transport(vec3 ray, vec3 behind, vec3 air, vec3 originWorld, boo
     vec2 crossing = (boundary - origin.xz) / slope;
     float transmission = 1.0;
     vec3 radiance = vec3(0.0);
-    for (int c = 0; c < 14; c++) {
+    for (int c = 0; c < 10; c++) {
         if (c >= count || start >= finish || transmission < 0.012) break;
         vec4 seed = ss_cumulus_seed(cell);
         if (seed.z >= 0.30) {
