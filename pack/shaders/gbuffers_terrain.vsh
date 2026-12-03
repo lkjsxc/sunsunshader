@@ -1,6 +1,5 @@
 #version 330 compatibility
-#include "/lib/uniforms.glsl"
-#include "/lib/vegetation.glsl"
+#include "/lib/wind.glsl"
 out vec2 texCoord;
 out vec2 lmCoord;
 out vec4 vertexColor;
@@ -23,10 +22,13 @@ void main() {
     // model's upward shade direction for irradiance and contact shading, so
     // the two sides of a blade receive the same light.
     int material = int(floor(mc_Entity.x + 0.5));
+    if (ss_is_wind_vegetation(material)) {
+        gl_Position += ss_wind_clip_offset(gl_Vertex, gbufferModelViewInverse, at_midBlock.xyz, material);
+    }
     worldNormal = mat3(gbufferModelViewInverse) * normalize(gl_NormalMatrix * gl_Normal);
     grassResponse = vec2(1.0, 0.0);
     if (ss_is_grass(material)) {
-        float height = ss_plant_height(at_midBlock.y, material != SS_SHORT_GRASS, material == SS_TALL_GRASS_UPPER);
+        float height = ss_plant_height(at_midBlock.y, material);
         float facing = abs(dot(worldNormal, ss_sun_direction()));
         grassResponse = vec2(mix(0.82, 1.05, smoothstep(0.0, 1.0, height)), facing * height);
         worldNormal = vec3(0.0, 1.0, 0.0);
