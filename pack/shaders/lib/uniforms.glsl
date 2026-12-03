@@ -10,6 +10,31 @@ uniform float wetness;
 uniform float thunderStrength;
 uniform float nightVision;
 uniform float screenBrightness;
+uniform int worldTime;
+uniform int moonPhase;
+uniform float far;
+uniform ivec2 eyeBrightnessSmooth;
+uniform int isEyeInWater;
+uniform float blindness;
+uniform float darknessFactor;
+#ifdef DISTANT_HORIZONS
+uniform int dhRenderDistance;
+#endif
+
+// Eye light levels (block, sky) in 0..1.
+vec2 ss_eye_light() {
+    return clamp(vec2(eyeBrightnessSmooth) / 240.0, 0.0, 1.0);
+}
+
+// Distance in blocks where loaded terrain ends: DH's radius when present,
+// so near terrain does not fade at the vanilla render distance.
+float ss_terrain_limit() {
+#ifdef DISTANT_HORIZONS
+    return max(far, float(dhRenderDistance));
+#else
+    return far;
+#endif
+}
 
 vec3 ss_sun_direction() {
     return normalize(mat3(gbufferModelViewInverse) * sunPosition);

@@ -11,5 +11,5 @@ void main() {
     vec4 color = texture(gtexture, texCoord) * vertexColor;
     if (color.a < 0.01) discard;
     outColor = vec4(ss_srgb_to_linear(color.rgb), color.a);
-    outMaterial = vec4(SS_CLASS_RADIANCE, 0.0, 0.0, color.a);
+    outMaterial = vec4(SS_CLASS_SKY_RADIANCE, 0.0, 0.0, color.a);
 }

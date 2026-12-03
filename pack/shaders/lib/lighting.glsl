@@ -1,19 +1,13 @@
 #ifndef SUNSUN_LIGHTING_GLSL
 #define SUNSUN_LIGHTING_GLSL
 #include "/lib/uniforms.glsl"
+#include "/lib/surface.glsl"
 #include "/lib/atmosphere.glsl"
 // Sunsun surface lighting in linear light (from 4aced69 lighting.wgsl).
 // Directional visibility controls direct light; the voxel skylight controls
 // diffuse sky and ground bounce, independently. Zero incoming light stays zero.
 
 const vec3 SS_LAMP = vec3(1.0, 0.48, 0.21);
-
-// Hue-preserving world range: the look was tuned with surface radiance
-// bounded to one before the display shoulder.
-vec3 ss_world_bound(vec3 color) {
-    vec3 positive = max(color, vec3(0.0));
-    return positive / max(max(positive.r, max(positive.g, positive.b)), 1.0);
-}
 
 // Daylight shade target as retained diffuse light: sky levels
 // <= 9 / 12 / 14 / 15 retain 0.35 / 0.60 / 0.85 / 1.0 with C1 joins.

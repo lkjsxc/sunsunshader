@@ -2,8 +2,8 @@
 
 Sunsun Shader is a shaderpack for Minecraft Java Edition 26.3. It renders with GLSL on OpenGL and native Vulkan, including Distant Horizons
 (DH) terrain and water. The Sunsun daylight look is being ported in slices:
-surface lighting, darkness and the display tone map are in; sky, atmosphere,
-fog, shadows, water, clouds and haze are not yet. The last Horizon pack, retained in Git history as commit
+surface lighting, darkness, the display tone map, the sky and atmosphere, and
+fog with aerial perspective are in; shadows, water, clouds and haze are not yet. The last Horizon pack, retained in Git history as commit
 [`4aced69`](https://github.com/lkjsxc/sunsunshader/tree/4aced69), is the look source;
 the Horizon engine and its shader format are no longer supported.
 
@@ -81,8 +81,14 @@ normal plus block and sky light, `colortex2` surface class and emission.
 them with `lib/lighting.glsl`. Geometry drawn after `deferred` (water, DH water,
 and the `gbuffers_textured` / `gbuffers_basic` fallbacks for entities, hand,
 particles and weather) is lit forward with the same functions and marked as
-finished radiance. The vanilla sky, sun, moon and clouds (`dh_generic` draws
-DH's clouds) are kept as radiance. Lighting follows the Sunsun balance: the sky
+finished radiance. `deferred` replaces the vanilla sky, sun and moon with the
+shared sky of `lib/atmosphere.glsl` (analytic Rayleigh/aerosol atmosphere,
+stars, sun disc, a phased moon and rainbow); vanilla and DH clouds
+(`gbuffers_clouds`, `dh_generic`) stay as radiance over it. `composite` is the
+only fog pass: after translucents it applies the height fog and aerial
+perspective once to the nearest vanilla or DH surface, toward the same
+atmosphere colour, and dissolves terrain where DH terrain ends rather than at
+the vanilla render distance. Enclosed air collects no sky colour. Lighting follows the Sunsun balance: the sky
 level drives diffuse sky and bounce, the sun and moon light direct faces, block
 light is a warm lamp that fades under open daylight, and emitters (block
 emission attribute, DH illuminated/lava classes) glow; zero incoming light stays
@@ -91,7 +97,7 @@ zero. There is no shadow map yet, so the sky level also gates direct light.
 reconstructs a view-space position with that source's own inverse projection;
 raw depths from the two projections are never compared. `final` is the only
 display transform: the Sunsun filmic toe and shoulder (`lib/tonemap.glsl`).
-DH geometry bindings stay separate from vanilla geometry bindings. `lib/atmosphere.glsl` and `lib/water.glsl` are
-reserved for the later look slices.
+DH geometry bindings stay separate from vanilla geometry bindings. `lib/water.glsl` is reserved for the
+water slice.
 
 All shader code is Apache-2.0 licensed.
